@@ -15,11 +15,58 @@ PKG="$(cd "$(dirname "$0")" && pwd)"
 CREATED=""
 
 die() { echo "proxmox-lxc.sh: $*" >&2; exit 1; }
-ask() { # ask <variable> <question> <default>
-	local answer
-	[ -z "${!1+set}" ] || return 0
-	read -r -p "$2 [${3:-none}]: " answer
-	printf -v "$1" '%s' "${answer:-$3}"
+ask() { # ask <variable> <question> <default> <check>: asks again until the check has nothing to say
+	local answer problem preset="${!1+yes}"
+	while :; do
+		if [ -z "$preset" ]; then
+			read -r -p "$2${3:+ [$3]}: " answer || die "no answer, so nothing was created"
+			printf -v "$1" '%s' "${answer:-$3}"
+		fi
+		problem="$("$4" "${!1}")"
+		[ -n "$problem" ] || return 0
+		[ -z "$preset" ] || die "$1=${!1}: $problem"
+		echo "  $problem"
+	done
+}
+check_id() {
+	if ! [[ "$1" =~ ^[1-9][0-9]{2,8}$ ]]; then
+		echo "That's a number from 100 up."
+	elif pct status "$1" >/dev/null 2>&1 || grep -qs "\"$1\":" /etc/pve/.vmlist; then # .vmlist has the whole cluster
+		echo "$1 is already taken by another container or VM."
+	fi
+}
+check_hostname() {
+	[[ "$1" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || echo "Use letters, digits and dashes only."
+}
+check_storage() {
+	grep -qxF -- "$1" <<< "$storages" || echo "There's no storage called '$1' for containers here. Pick one of: ${storages//$'\n'/, }"
+}
+check_bridge() {
+	[[ "$1" =~ ^[a-zA-Z0-9_.-]+$ ]] && [ -e "/sys/class/net/$1" ] || echo "There's no bridge called '$1' on this host."
+}
+check_vlan() {
+	[[ "${1,,}" =~ ^(|none|no)$ ]] || { [[ "$1" =~ ^[1-9][0-9]{0,3}$ ]] && [ "$1" -le 4094 ]; } \
+		|| echo "That's a number from 1 to 4094, or nothing."
+}
+is_ipv4() {
+	[[ "$1" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] \
+		&& [ "${BASH_REMATCH[1]}" -le 255 ] && [ "${BASH_REMATCH[2]}" -le 255 ] && [ "${BASH_REMATCH[3]}" -le 255 ] && [ "${BASH_REMATCH[4]}" -le 255 ]
+}
+check_ip() {
+	[ "$1" != dhcp ] || return 0
+	if ! is_ipv4 "${1%%/*}"; then
+		echo "Use an address like 192.168.1.50/24, or dhcp."
+	elif ! [[ "$1" =~ /([0-9]|[12][0-9]|3[0-2])$ ]]; then
+		echo "Add the network size, most likely ${1%%/*}/24."
+	elif ping -c 1 -W 1 "${1%%/*}" >/dev/null 2>&1; then
+		echo "Something on your network already answers at ${1%%/*}. Pick another one."
+	fi
+}
+check_gateway() {
+	is_ipv4 "$1" || echo "Use your router's address, like 192.168.1.1."
+}
+check_user() {
+	[ -n "$1" ] || echo "Enter a username."
 }
 finish() {
 	local code=$?
@@ -43,7 +90,7 @@ install_in() { # install_in <CTID>
 	# No terminal for this part: the login is set separately below
 	pct exec "$1" -- sh -c 'rm -rf /root/pikvm-hub && mkdir /root/pikvm-hub \
 		&& tar xzf /root/pikvm-hub.tar.gz -C /root/pikvm-hub && rm /root/pikvm-hub.tar.gz \
-		&& bash /root/pikvm-hub/install.sh && rm -rf /root/pikvm-hub' < /dev/null
+		&& HUB_LOGIN_FOLLOWS=1 bash /root/pikvm-hub/install.sh && rm -rf /root/pikvm-hub' < /dev/null
 }
 
 if [ "${1:-}" = update ]; then
@@ -54,26 +101,26 @@ if [ "${1:-}" = update ]; then
 fi
 [ -z "${1:-}" ] || die "usage: ./proxmox-lxc.sh [update <CTID>]"
 
-ask CTID "Container ID" "$(pvesh get /cluster/nextid)"
-[[ "$CTID" =~ ^[1-9][0-9]{2,8}$ ]] || die "a container ID is a number from 100 up"
-! pct status "$CTID" >/dev/null 2>&1 || die "container $CTID already exists"
-ask CT_HOSTNAME "Host name" "pikvm-hub"
-ask STORAGE "Storage for its disk (4 GB)" "$(pvesm status --content rootdir | awk 'NR > 1 && $3 == "active" {print $1; exit}')"
-[ -n "$STORAGE" ] || die "no storage for containers found"
-ask BRIDGE "Network bridge" "vmbr0"
-ask VLAN "VLAN tag, if any" ""
-ask IP "IP address, like 192.168.1.50/24, or dhcp" "dhcp"
+storages="$(pvesm status --content rootdir | awk 'NR > 1 && $3 == "active" {print $1}')"
+[ -n "$storages" ] || die "no storage for containers found (Datacenter > Storage > Content)"
+
+echo "Press Enter to accept the answer in [brackets]."
+ask CTID "Container ID" "$(pvesh get /cluster/nextid)" check_id
+ask CT_HOSTNAME "Host name" "pikvm-hub" check_hostname
+ask STORAGE "Which storage to put it on (${storages//$'\n'/, })" "${storages%%$'\n'*}" check_storage
+ask BRIDGE "Network bridge" "vmbr0" check_bridge
+ask VLAN "VLAN number (just press Enter if you don't use VLANs)" "" check_vlan
+ask IP "IP address, like 192.168.1.50/24, or dhcp" "dhcp" check_ip
 net="name=eth0,bridge=$BRIDGE,ip=$IP"
 if [ "$IP" != dhcp ]; then
-	[[ "$IP" == */* ]] || die "add the network size to the address, like $IP/24"
-	ask GATEWAY "Gateway" "$(echo "${IP%/*}" | sed 's/\.[0-9]*$/.1/')"
+	ask GATEWAY "Gateway" "$(sed 's/\.[0-9]*$/.1/' <<< "${IP%/*}")" check_gateway
 	net="$net,gw=$GATEWAY"
 fi
-[ -z "$VLAN" ] || net="$net,tag=$VLAN"
+[[ "${VLAN,,}" =~ ^(|none|no)$ ]] || net="$net,tag=$VLAN"
 
 echo
 echo "The hub's own login. It opens every PiKVM on the hub, so make it a good one."
-ask HUB_USER "Username" "admin"
+ask HUB_USER "Username" "admin" check_user
 while :; do
 	read -r -s -p "Password (8 or more characters): " pw1; echo
 	read -r -s -p "Again: " pw2; echo

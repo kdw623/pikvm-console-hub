@@ -6,7 +6,7 @@ All your [PiKVMs](https://pikvm.org) behind one address and one login, in the sa
 
 > **Unofficial.** This is a community project by Kristopher Warnock. It's not made or supported by the PiKVM team, so please don't send them bug reports about it. Open an issue here instead.
 
-> **New.** Tested against kvmd 4.246 running on a PC with fake video, not yet on real PiKVMs or a real Proxmox host.
+> **New.** It installs on a real Proxmox host, and it was tested against kvmd 4.246 running on a PC with fake video, but not yet with real PiKVMs.
 
 ![All machines](docs/screenshots/machines.png)
 

@@ -30,6 +30,7 @@ install_hub() {
 
 	echo "Installing packages ..."
 	export DEBIAN_FRONTEND=noninteractive
+	export LC_ALL=C.UTF-8 # Proxmox hands its own language setting to a container that doesn't have it
 	apt-get update -qq
 	apt-get install -y -qq --no-install-recommends nginx python3 openssl qrencode ca-certificates >/dev/null
 
@@ -91,7 +92,7 @@ install_hub() {
 		if [ -t 0 ]; then
 			echo "Choose the login for the hub:"
 			until /usr/local/bin/pikvm-hub passwd; do :; done
-		else
+		elif [ -z "${HUB_LOGIN_FOLLOWS:-}" ]; then # proxmox-lxc.sh sets the login right after this
 			echo "It has no login yet. Set one with: pikvm-hub passwd"
 		fi
 	fi

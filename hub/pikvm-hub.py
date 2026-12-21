@@ -797,9 +797,10 @@ def cmd_passwd(args):
         passwd = sys.stdin.readline().rstrip("\n")
     if len(passwd) < 8:
         sys.exit("Use at least 8 characters. This one password opens every machine on the hub.")
+    first = not config["auth"].get("hash")
     config["auth"].update({"user": user, "hash": hash_password(passwd)})
     files.save_config(config)
-    print(f"Hub login saved for {user!r}. Everyone else is signed out.")
+    print(f"Hub login saved for {user!r}." + ("" if first else " Everyone who was signed in has to sign in again."))
 
 
 def cmd_2fa(args):
