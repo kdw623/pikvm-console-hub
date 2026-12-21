@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!-- PiKVM Console Hub - all machines. Author: Kristopher Warnock. -->
+<html lang="en" data-theme="blue">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Machines | PiKVM Hub</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../share/favicon-32x32.png">
+    {{themeboot}}
+    <link rel="stylesheet" href="../share/ui/ui.css?v={{v}}">
+    <link rel="stylesheet" href="../share/ui/pages.css?v={{v}}">
+    <link rel="stylesheet" href="../share/ui/hub.css?v={{v}}">
+    <script type="module">
+      import {main} from "../share/ui/hub-home.js?v={{v}}";
+      main();
+    </script>
+    {{layoutboot}}
+  </head>
+  <body class="ui page">
+    {{icons}}
+    <header class="page-bar">
+      <a class="tb-logo" href="./"><img src="../share/svg/logo.svg" alt="PiKVM"></a>
+      <div class="tb-spacer"></div>
+      <button class="bar-link" id="add">{{ic plus}}Add machine</button>
+      <div class="tb-sep"></div>
+      <button class="bar-link" id="signout">{{ic logout}}Sign out</button>
+    </header>
+    <main class="home hub-home">
+      <div class="home-head">
+        <h1>Machines</h1>
+        <span class="tb-status hidden" id="hub-status"><i class="dot bad"></i><span>Can't reach the hub</span></span>
+      </div>
+      <div class="hub-grid" id="grid"></div>
+      <div class="hub-empty hidden" id="empty">
+        {{ic server lg}}
+        <h2>Add your first PiKVM</h2>
+        <p>You need its address and the username and password you sign in to it with.</p>
+        <button class="primary" id="empty-add">{{ic plus}}Add machine</button>
+      </div>
+    </main>
+    <footer class="page-foot">
+      <a target="_blank" href="https://docs.pikvm.org">Documentation{{ic external sm}}</a>
+      <a target="_blank" href="https://pikvm.org/support">Support{{ic external sm}}</a>
+      <span class="muted" id="hub-version"></span>
+    </footer>
+
+    <template id="card">
+      <article class="machine">
+        <a class="shot"><img alt=""><span class="shot-empty">{{ic monitor lg}}<span class="shot-text">No preview</span></span></a>
+        <div class="machine-foot">
+          <a class="machine-name"></a>
+          <span class="tb-status"><i class="dot"></i><span class="machine-status">Checking</span></span>
+          <div class="tb-spacer"></div>
+          <a class="icon-link machine-terminal hidden" title="Terminal">{{ic terminal}}</a>
+          <button class="ghost icon machine-edit" title="Edit">{{ic gear}}</button>
+        </div>
+      </article>
+    </template>
+
+    <dialog id="edit" class="hub-dialog" aria-labelledby="edit-title">
+      <form id="edit-form" autocomplete="off">
+        <div class="ptop"><h2 id="edit-title">Add machine</h2><button type="button" class="icon ghost" data-close title="Close">{{ic x}}</button></div>
+        <label class="f">Address<input id="f-url" type="text" placeholder="192.168.1.20" autocapitalize="off" spellcheck="false" required></label>
+        <label class="f">Name<input id="f-name" type="text" maxlength="40" placeholder="Optional: uses the PiKVM's own name"></label>
+        <div class="f-row">
+          <label class="f">Username<input id="f-user" type="text" value="admin" autocapitalize="off" spellcheck="false" autocomplete="off" required></label>
+          <label class="f">Password<input id="f-passwd" type="password" autocomplete="new-password"></label>
+        </div>
+        <label class="f">2FA code<input id="f-code" type="text" inputmode="numeric" maxlength="7" placeholder="Only if this PiKVM asks for one" autocomplete="off"></label>
+        <div class="login-error hidden" id="edit-error" role="alert"></div>
+        <div class="dialog-buttons">
+          <button type="button" class="ghost danger-link hidden" id="edit-remove">{{ic trash sm}}Remove</button>
+          <div class="tb-spacer"></div>
+          <button type="button" data-close>Cancel</button>
+          <button type="submit" class="primary" id="edit-save">Add machine</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="code" class="hub-dialog small" aria-labelledby="code-title">
+      <form id="code-form" autocomplete="off">
+        <div class="ptop"><h2 id="code-title">Sign in</h2><button type="button" class="icon ghost" data-close title="Close">{{ic x}}</button></div>
+        <p class="muted">PiKVMs forget who was signed in when they restart, so this one wants a new 2FA code. The hub still has the password.</p>
+        <label class="f">2FA code<input id="c-code" type="text" inputmode="numeric" maxlength="7" autocomplete="one-time-code" required></label>
+        <div class="login-error hidden" id="code-error" role="alert"></div>
+        <div class="dialog-buttons">
+          <div class="tb-spacer"></div>
+          <button type="button" data-close>Cancel</button>
+          <button type="submit" class="primary" id="code-save">Sign in</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

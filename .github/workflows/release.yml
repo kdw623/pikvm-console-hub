@@ -1,0 +1,79 @@
+# Every push to the stable branch publishes a GitHub Release named after VERSION, with
+# pikvm-console-hub.tar.gz attached. The install command and `pikvm-hub update` download that
+# file, so the release's download count shows how many installs and updates there have been.
+name: Release
+
+on:
+  push:
+    branches: [stable]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Tests
+        run: |
+          python3 tests/test_hub.py
+          shellcheck -S warning install.sh proxmox-lxc.sh
+          python3 build.py
+          git diff --exit-code
+
+      - name: Build the download
+        id: pkg
+        run: |
+          v="$(head -n 1 VERSION | tr -d '[:space:]')"
+          [ -n "$v" ] || { echo "::error::VERSION is empty"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          # Only what the installer needs (no screenshots, tests or build sources)
+          git -c tar.umask=0022 archive --format=tar --prefix=pikvm-console-hub/ HEAD \
+            install.sh proxmox-lxc.sh VERSION LICENSE README.md hub share web console-ui \
+            | gzip -9n > pikvm-console-hub.tar.gz
+          for f in install.sh proxmox-lxc.sh VERSION hub/pikvm-hub.py hub/nginx.conf share/hub-home.js web/ui/index.html console-ui/share/ui/console.js console-ui/web/ui/kvm/index.html; do
+            tar tzf pikvm-console-hub.tar.gz | grep -qx "pikvm-console-hub/$f" || { echo "::error::$f is missing from the download"; exit 1; }
+          done
+          ls -l pikvm-console-hub.tar.gz
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.pkg.outputs.version }}
+        run: |
+          tag="v$V"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists. Bump VERSION, then push to stable again."
+            exit 1
+          fi
+          prev="$(gh release list --limit 1 --exclude-drafts --json tagName --jq '.[0].tagName // empty')"
+          {
+            echo "## Install"
+            echo "On the Proxmox host, as root:"
+            echo '```'
+            echo "cd /tmp && rm -rf pikvm-console-hub"
+            echo "curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/pikvm-console-hub.tar.gz | tar xz"
+            echo "pikvm-console-hub/proxmox-lxc.sh"
+            echo '```'
+            echo "Already installed? Run \`pikvm-hub update\` in the container."
+            echo
+            echo "## Changes"
+            if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" >/dev/null; then
+              git log --no-merges --format='- %s' "$prev..HEAD"
+            else
+              git log --no-merges --format='- %s' -1
+            fi
+          } > notes.md
+          gh release create "$tag" pikvm-console-hub.tar.gz \
+            --target "$GITHUB_SHA" --title "PiKVM Console Hub $V" --notes-file notes.md --latest

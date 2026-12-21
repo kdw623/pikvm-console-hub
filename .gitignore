@@ -1,0 +1,5 @@
+# Local build output (release pages live in web/, regenerated with build.py)
+out/
+__pycache__/
+*.pyc
+*.tar.gz

@@ -1,0 +1,27 @@
+# Runs the tests on every pull request and every push to main.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11" # What Debian 12 has
+      - name: Hub service
+        run: python3 tests/test_hub.py
+      - name: Scripts
+        run: shellcheck -S warning install.sh proxmox-lxc.sh
+      - name: The built page is up to date
+        run: |
+          python3 build.py
+          git diff --exit-code || { echo "::error::Run build.py and commit web/"; exit 1; }

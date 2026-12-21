@@ -1,0 +1,20 @@
+[Unit]
+Description=PiKVM Console Hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pikvm-hub
+Group=www-data
+Type=simple
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+RuntimeDirectory=pikvm-hub
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 @LIB@/pikvm-hub.py --data-dir @DATA@ serve --socket @RUN@/hub.sock
+
+[Install]
+WantedBy=multi-user.target

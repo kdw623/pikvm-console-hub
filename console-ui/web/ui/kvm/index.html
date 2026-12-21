@@ -1,0 +1,2779 @@
+<!DOCTYPE html>
+<!--
+  PiKVM Console UI - a re-laid-out front end for kvmd's own web client.
+  Author: Kristopher Warnock.  Built against kvmd 4.246.
+  All device logic is kvmd's stock JavaScript (GPLv3); this page only moves
+  and restyles the elements that code drives. The stock UI at /kvm/ is untouched.
+-->
+<html lang="en" data-theme="blue">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>PiKVM Console</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../share/favicon-32x32.png">
+    <script>try { var c = JSON.parse(localStorage.getItem("ui.themeCache") || "null"), d = document.documentElement; d.dataset.theme = (c && c.base) || localStorage.getItem("ui.theme") || "blue"; d.dataset.hostOs = localStorage.getItem("ui.hostOs") || "win"; if (c && c.css) { d.dataset.customTheme = c.id; var s = document.createElement("style"); s.id = "ui-theme-custom"; s.textContent = c.css; document.head.appendChild(s); } } catch (e) {}</script>
+    <link rel="stylesheet" href="../../share/css/vars.css">
+    <link rel="stylesheet" href="../../share/css/window.css">
+    <link rel="stylesheet" href="../../share/css/led.css">
+    <link rel="stylesheet" href="../../share/css/keypad.css">
+    <link rel="stylesheet" href="../../share/css/kvm/keyboard.css">
+    <link rel="stylesheet" href="../../share/css/tabs.css">
+    <link rel="stylesheet" href="../../share/css/kvm/about.css">
+    <link rel="stylesheet" href="../../share/ui/ui.css?v=0.7.3-ae1592c9">
+    <script type="module">
+      import {setRootPrefix} from "../../share/js/vars.js";
+      setRootPrefix("../../");
+      import {main} from "../../share/ui/console.js?v=0.7.3-ae1592c9";
+      main();
+    </script>
+    <script>try { var l = JSON.parse(localStorage.getItem("ui.layoutCache") || "null"); if (l && l.css) { document.documentElement.dataset.layoutTheme = l.id; var t = document.createElement("style"); t.id = "ui-theme-layout"; t.textContent = l.css; document.head.appendChild(t); } } catch (e) {}</script>
+  </head>
+  <body class="ui body-no-select">
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M18 12.5h.01M10 12.5h4M8 16h8"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M9 4h6M9 20h6M12 4v16"/></symbol>
+  <symbol id="i-macros" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.66"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></symbol>
+  <symbol id="i-panel-close" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18M8 9l3 3-3 3"/></symbol>
+  <symbol id="i-panel-open" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M14 9l-3 3 3 3"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-power-off" viewBox="0 0 24 24"><path d="M18.36 6.64A9 9 0 0 1 20.77 15M6.16 6.16a9 9 0 1 0 12.68 12.68M12 2v4M2 2l20 20"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+  <symbol id="i-file-up" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></symbol>
+  <symbol id="i-file-down" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15l3 3 3-3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></symbol>
+  <symbol id="i-unplug" viewBox="0 0 24 24"><path d="m19 5 3-3M2 22l3-3M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4zM7.5 13.5 10 11M10.5 16.5 13 14M12 6l6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h8M7 12h10M7 16h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z"/><path d="M20 17v5H6.5A2.5 2.5 0 0 1 4 19.5"/></symbol>
+  <symbol id="i-lifebuoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-user-plain" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+</svg>
+
+
+    <!-- ================================================================ TOP BAR -->
+    <header id="topbar" class="menu">
+      <a class="tb-logo" href="../" title="Device home"><img src="../../share/svg/logo.svg" alt="PiKVM"></a>
+      <div class="tb-sep"></div>
+      <button class="tb-host" id="tb-host" title="Account"><span id="kvmd-node-host">PiKVM</span><svg class="ic sm chev"><use href="#i-chev-down"/></svg></button>
+      <span class="tb-status"><i class="dot" id="tb-dot"></i><span id="tb-status-text">Connecting</span></span>
+      <span class="tb-health hidden" id="hw-health-dropdown" title="Raspberry Pi health warning: check power supply and cooling">
+        <img class="hidden" id="hw-health-undervoltage-led" src="../../share/svg/led-undervoltage.svg" alt="">
+        <img class="hidden" id="hw-health-overheating-led" src="../../share/svg/led-overheating.svg" alt="">
+        <span class="hidden" id="hw-health-message-undervoltage"></span>
+        <span class="hidden" id="hw-health-message-overheating"></span>
+      </span>
+      <span class="tb-health hidden" id="fan-health-dropdown" title="Fan failure: check the log">
+        <img class="hidden" id="fan-health-led" src="../../share/svg/led-fan.svg" alt="">
+      </span>
+      <div class="tb-spacer"></div>
+
+      <div class="tb-stream" title="Stream">
+        <svg class="ic"><use href="#i-monitor"/></svg><span id="tb-res">No signal</span><i class="sep f"></i><span id="tb-fps"></span><i class="sep m"></i><span class="mode" id="tb-mode"></span>
+      </div>
+      <div class="tb-sep tb-stream-sep a"></div>
+      <div class="tb-stream-actions">
+        <button class="icon" id="stream-screenshot-button" title="Screenshot (opens in a new tab)"><svg class="ic"><use href="#i-camera"/></svg></button>
+        <button class="icon" id="tb-fullscreen" title="Full screen"><svg class="ic"><use href="#i-fullscreen"/></svg></button>
+      </div>
+      <div class="tb-sep tb-stream-sep a"></div>
+      <div class="tb-tabs" role="tablist">
+        <button class="tb-tab active" id="tb-tab-console" role="tab" title="KVM console (Alt+1)"><svg class="ic"><use href="#i-monitor"/></svg><span class="tb-label">Console</span></button>
+        <button class="tb-tab feature-disabled" id="system-tool-webterm" role="tab" title="Terminal on the PiKVM (Alt+2)"><svg class="ic"><use href="#i-terminal"/></svg><span class="tb-label">Terminal</span><i class="live" title="Terminal session is open"></i></button>
+      </div>
+      <button class="feature-disabled" id="atx-dropdown" title="Host power"><svg class="ic"><use href="#i-power"/></svg><span class="tb-label">Power</span><svg class="ic sm"><use href="#i-chev-down"/></svg></button>
+      <button class="icon" id="tb-settings" title="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+      <button class="icon" id="tb-account" title="Account"><svg class="ic"><use href="#i-user"/></svg></button>
+      <button class="outlined" id="tb-tools" title="Show the tools panel"><svg class="ic"><use href="#i-panel-open"/></svg><span class="tb-label">Tools</span></button>
+
+      <span id="leds">
+        <img id="link-led" class="led-gray" src="../../share/svg/led-link.svg" alt="">
+        <img id="stream-led" class="led-gray" src="../../share/svg/led-video.svg" alt="">
+        <img id="hid-keyboard-led" class="led-gray" src="../../share/svg/led-hid-keyboard.svg" alt="">
+        <img id="hid-mouse-led" class="led-gray" src="../../share/svg/led-hid-mouse.svg" alt="">
+        <img id="atx-power-led" class="led-gray" src="../../share/svg/led-atx-power.svg" alt="">
+        <img id="atx-hdd-led" class="led-gray" src="../../share/svg/led-atx-hdd.svg" alt="">
+        <img id="msd-led" class="led-gray" src="../../share/svg/led-msd.svg" alt="">
+        <img id="hid-recorder-led" class="led-gray" src="../../share/svg/led-gear.svg" alt="">
+        <img id="stream-ocr-led" class="led-gray" src="../../share/svg/led-gear.svg" alt="">
+        <span id="stream-info"></span>
+        <span id="gpio-menu-button"></span>
+      </span>
+    </header>
+
+    <main id="workspace">
+      <!-- ============================================================== STAGE -->
+      <section id="stage">
+        <div class="hidden window window-elegant window-resizable" data-wm-organize-hook="" data-wm-window-show-maximized="" id="stream-window">
+<div class="window-header" id="stream-window-header">
+<div class="window-grab">MJPEG</div>
+<div class="window-buttons">
+<button data-wm-window-set-full-screen=""></button>
+<button data-wm-window-set-full-tab=""></button>
+<button data-wm-window-set-original=""></button>
+<button data-wm-window-set-maximized=""></button>
+<button data-wm-window-close=""></button>
+</div>
+</div>
+<button class="fs-exit" id="ui-fs-exit"><svg class="ic sm"><use href="#i-x"/></svg>Exit full screen</button><div class="stream-box-offline" id="stream-box">
+<div id="stream-keyboard-magic"></div><img id="stream-image" src="../../share/pic/blank-stream.webp"/>
+<video autoplay="" class="hidden" disablepictureinpicture="true" id="stream-video" muted="" playsinline=""></video>
+<canvas class="hidden" id="stream-canvas"></canvas>
+<div id="stream-fullscreen-active"></div>
+</div>
+</div>
+        <div id="stage-empty">
+          <span>The stream is hidden.</span>
+          <button id="stage-show-stream"><svg class="ic"><use href="#i-monitor"/></svg>Show stream</button>
+        </div>
+        <div class="hidden window window-elegant window-resizable" data-wm-window-show-centered="" id="webterm-window" style="display: flex; min-width: 720px; min-height: 480px">
+<div class="window-header">
+<div class="window-grab">Terminal</div>
+<div class="window-buttons">
+<button data-wm-window-set-original=""></button>
+<button data-wm-window-set-maximized=""></button>
+<button data-wm-window-close=""></button>
+<!-- Без фуллскрина, так как терминал глючит из-за зажимаемой клавиши ESC для выхода-->
+</div>
+</div>
+<div class="term-bar">
+  <div class="title"><svg class="ic"><use href="#i-terminal"/></svg>PiKVM terminal</div>
+  <div class="tb-spacer"></div>
+  <button class="ghost" id="ui-term-paste" title="Paste from your clipboard"><svg class="ic"><use href="#i-clipboard"/></svg>Paste</button>
+  <div class="zoom"><button class="ghost icon" id="ui-term-zoom-out" title="Smaller text"><svg class="ic"><use href="#i-minus"/></svg></button><span id="ui-term-zoom">100%</span><button class="ghost icon" id="ui-term-zoom-in" title="Larger text"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+  <div class="tb-sep"></div>
+  <button class="ghost" id="ui-term-end" title="Close the shell and its session"><svg class="ic"><use href="#i-x"/></svg>End session</button>
+</div>
+<iframe id="webterm-iframe" src="" style="width: 100%; flex: 1"></iframe>
+</div>
+      </section>
+
+      <!-- Phone only: stream info and actions under the video -->
+      <div id="ui-mstrip">
+        <span class="ms-info"><span id="ui-ms-res">No signal</span><i class="sep"></i><span id="ui-ms-fps"></span></span>
+        <button class="icon ghost" id="ui-ms-term" title="Terminal"><svg class="ic"><use href="#i-terminal"/></svg></button>
+        <button class="icon ghost" id="ui-ms-shot" title="Screenshot"><svg class="ic"><use href="#i-camera"/></svg></button>
+        <button class="icon ghost" id="ui-ms-full" title="Full screen"><svg class="ic"><use href="#i-fullscreen"/></svg></button>
+      </div>
+
+      <!-- ============================================================== PANEL -->
+      <aside id="panel" class="menu" data-mode="tools">
+
+        <!-- ------------------------------------------------------------ TOOLS -->
+        <div class="pmode" data-mode="tools">
+          <nav class="tabs" data-group="tools">
+            <button class="tab active" data-tab="keys"><svg class="ic"><use href="#i-keyboard"/></svg>Keys</button>
+            <button class="tab" data-tab="text"><svg class="ic"><use href="#i-text"/></svg>Text</button>
+            <button class="tab" data-tab="macros"><svg class="ic"><use href="#i-macros"/></svg>Macros<i class="badge"></i></button>
+            <button class="tab feature-disabled" data-tab="drive" id="msd-dropdown"><svg class="ic"><use href="#i-drive"/></svg>Drive</button>
+          </nav>
+
+          <!-- KEYS -->
+          <div class="pbody" data-tab="keys">
+            <div class="pview active" data-view="main">
+              <div class="phead"><h2>Shortcuts</h2><button class="icon" data-collapse title="Hide panel"><svg class="ic"><use href="#i-panel-close"/></svg></button></div>
+              <div class="seg host-os" role="radiogroup" aria-label="The computer this PiKVM controls">
+                <input type="radio" name="ui-host-os" id="ui-host-os-win" value="win"><label for="ui-host-os-win">Windows</label>
+                <input type="radio" name="ui-host-os" id="ui-host-os-mac" value="mac"><label for="ui-host-os-mac">Mac</label>
+                <input type="radio" name="ui-host-os" id="ui-host-os-linux" value="linux"><label for="ui-host-os-linux">Linux</label>
+              </div>
+              <button class="primary cad os-only os-win os-linux" data-keyboard-shortcut="ControlLeft AltLeft Delete" data-wm-menu-force-hide>Ctrl + Alt + Del</button>
+              <button class="primary cad os-only os-mac" data-keyboard-shortcut="MetaLeft AltLeft Escape" data-wm-menu-force-hide title="Command + Option + Esc">Force Quit &nbsp;&#8984; &#8997; Esc</button>
+              <button class="sc os-only os-win os-linux" data-keyboard-shortcut="AltLeft Tab" data-wm-menu-force-hide><span>Switch apps</span><span class="keys"><kbd>Alt</kbd><kbd>Tab</kbd></span></button>
+              <button class="sc os-only os-win os-linux" data-keyboard-shortcut="AltLeft F4" data-wm-menu-force-hide><span>Close window</span><span class="keys"><kbd>Alt</kbd><kbd>F4</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="MetaLeft KeyL" data-wm-menu-force-hide><span>Lock screen</span><span class="keys"><kbd>Win</kbd><kbd>L</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="ControlLeft KeyW" data-wm-menu-force-hide><span>Close tab</span><span class="keys"><kbd>Ctrl</kbd><kbd>W</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="MetaLeft" data-wm-menu-force-hide><span>Start menu</span><span class="keys"><kbd>Win</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="PrintScreen" data-wm-menu-force-hide><span>Print screen</span><span class="keys"><kbd>PrtSc</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="MetaLeft KeyL" data-wm-menu-force-hide><span>Lock screen</span><span class="keys"><kbd>Super</kbd><kbd>L</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="ControlLeft AltLeft KeyT" data-wm-menu-force-hide><span>Open a terminal</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>T</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="MetaLeft" data-wm-menu-force-hide><span>Activities / app menu</span><span class="keys"><kbd>Super</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="PrintScreen" data-wm-menu-force-hide><span>Screenshot</span><span class="keys"><kbd>PrtSc</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="ControlLeft AltLeft F3" data-wm-menu-force-hide><span>Text console</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>F3</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft Tab" data-wm-menu-force-hide><span>Switch apps</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>Tab</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft KeyQ" data-wm-menu-force-hide><span>Quit app</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>Q</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft KeyW" data-wm-menu-force-hide><span>Close window</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>W</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="ControlLeft MetaLeft KeyQ" data-wm-menu-force-hide><span>Lock screen</span><span class="keys"><kbd title="Control">&#8963;</kbd><kbd title="Command">&#8984;</kbd><kbd>Q</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft Space" data-wm-menu-force-hide><span>Spotlight search</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>Space</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="ShiftLeft MetaLeft Digit5" data-wm-menu-force-hide><span>Screenshot tools</span><span class="keys"><kbd title="Shift">&#8679;</kbd><kbd title="Command">&#8984;</kbd><kbd>5</kbd></span></button>
+              <div class="divider"></div>
+              <button class="li" data-goto="more"><span class="grow">More shortcuts</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+              <div class="divider"></div>
+              <button class="block" data-wm-window-show="keyboard-window"><svg class="ic"><use href="#i-keyboard"/></svg>On-screen keyboard</button>
+            </div>
+            <div class="pview" data-view="more">
+              <div class="phead"><button class="icon" data-back title="Back"><svg class="ic"><use href="#i-arrow-left"/></svg></button><h2>More shortcuts</h2><button class="icon" data-collapse title="Hide panel"><svg class="ic"><use href="#i-panel-close"/></svg></button></div>
+              <button class="sc" data-keyboard-shortcut="CapsLock" data-wm-menu-force-hide><span><i class="caps-led hid-keyboard-caps-led"></i>Caps Lock</span><span class="keys"><kbd>Caps Lock</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="ControlLeft ShiftLeft Escape" data-wm-menu-force-hide><span>Task Manager</span><span class="keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="MetaLeft KeyD" data-wm-menu-force-hide><span>Show desktop</span><span class="keys"><kbd>Win</kbd><kbd>D</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="AltLeft ShiftLeft" data-wm-menu-force-hide><span>Switch layout</span><span class="keys"><kbd>Alt</kbd><kbd>Shift</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="MetaLeft Space" data-wm-menu-force-hide><span>Change language</span><span class="keys"><kbd>Win</kbd><kbd>Space</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="AltLeft Enter" data-wm-menu-force-hide><span>Toggle full screen</span><span class="keys"><kbd>Alt</kbd><kbd>Enter</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="MetaLeft Space" data-wm-menu-force-hide><span>Switch input source</span><span class="keys"><kbd>Super</kbd><kbd>Space</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="ControlLeft AltLeft F1" data-wm-menu-force-hide><span>Console 1</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>F1</kbd></span></button>
+              <button class="sc os-only os-linux" data-keyboard-shortcut="ControlLeft AltLeft F2" data-wm-menu-force-hide><span>Console 2</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>F2</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="ControlLeft Space" data-wm-menu-force-hide><span>Switch input source</span><span class="keys"><kbd title="Control">&#8963;</kbd><kbd>Space</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="ControlLeft ArrowUp" data-wm-menu-force-hide><span>Mission Control</span><span class="keys"><kbd title="Control">&#8963;</kbd><kbd>&uarr;</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="ControlLeft MetaLeft KeyF" data-wm-menu-force-hide><span>Toggle full screen</span><span class="keys"><kbd title="Control">&#8963;</kbd><kbd title="Command">&#8984;</kbd><kbd>F</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft KeyM" data-wm-menu-force-hide><span>Minimize window</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>M</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft KeyH" data-wm-menu-force-hide><span>Hide app</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>H</kbd></span></button>
+              <button class="sc" data-keyboard-shortcut="ControlLeft ShiftLeft" data-wm-menu-force-hide><span>Control + Shift</span><span class="keys"><kbd>Ctrl</kbd><kbd>Shift</kbd></span></button>
+              <button class="sc" data-keyboard-shortcut="ShiftLeft ShiftRight" data-wm-menu-force-hide><span>Double Shift</span><span class="keys"><kbd>Shift</kbd><kbd>Shift</kbd></span></button>
+              <button class="sc" data-keyboard-shortcut="Power" data-wm-menu-force-hide><span>Power key</span><span class="keys"><kbd>Power</kbd></span></button>
+              <div class="os-only os-linux">
+              <div class="divider"></div>
+              <div class="row"><b class="grow">Linux Magic SysRq</b><a target="_blank" href="https://www.kernel.org/doc/html/latest/admin-guide/sysrq.html" title="What do these keys do?"><svg class="ic"><use href="#i-help"/></svg></a></div>
+              <div class="row muted">Hold <kbd>Alt</kbd><kbd>SysRq</kbd> and send a key.</div>
+              <div class="sysrq">
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyF" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Call the OOM killer">F</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyM" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Dump memory info">M</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyD" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Show held locks">D</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyT" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Dump task list">T</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyR" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Keyboard out of raw mode">R</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyE" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="SIGTERM all processes">E</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyI" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="SIGKILL all processes">I</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyS" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Sync filesystems">S</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyU" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Remount read-only">U</button>
+                <button data-keyboard-shortcut="AltLeft PrintScreen KeyB" data-keyboard-shortcut-confirm="hid-sysrq-ask-switch" title="Reboot immediately">B</button>
+              </div>
+              <div class="row"><span class="grow">Confirm before sending</span><label class="tg"><input type="checkbox" id="hid-sysrq-ask-switch" checked><span></span></label></div>
+              </div>
+            </div>
+          </div>
+          <div class="foot" data-tab="keys">
+            <div class="row"><span class="grow"><svg class="ic sm"><use href="#i-keyboard"/></svg> Keyboard</span><select class="inline" id="ui-keymap-mirror" title="Host keyboard layout"></select></div>
+            <div class="row"><span class="grow"><svg class="ic sm"><use href="#i-mouse"/></svg> Mouse</span><select class="inline" id="ui-mouse-mirror" title="Mouse mode"></select></div>
+          </div>
+
+          <!-- TEXT -->
+          <div class="pbody hidden" data-tab="text">
+            <div class="pview active" data-view="main">
+              <div class="phead"><h2>Text tools</h2><button class="icon" data-collapse title="Hide panel"><svg class="ic"><use href="#i-panel-close"/></svg></button></div>
+              <div class="seg" style="margin-bottom:20px">
+                <input type="radio" name="ui-text-mode" id="ui-text-mode-send" value="send" checked><label for="ui-text-mode-send">Send text</label>
+                <input type="radio" name="ui-text-mode" id="ui-text-mode-read" value="read"><label for="ui-text-mode-read">Read screen</label>
+              </div>
+              <div id="ui-text-send" class="stack" style="flex:1;gap:0">
+                <div class="muted" style="margin-bottom:8px">Text to type on the host</div>
+                <textarea id="hid-pak-text" placeholder="Type or paste text here" title="Ctrl+Enter to send"></textarea>
+                <div class="row" style="margin-top:14px"><div class="grow"><div class="t">Host keyboard</div><div class="d">Match the layout on the remote computer.</div></div><select class="inline" id="hid-pak-keymap-selector"></select></div>
+                <div class="slider-row"><div class="head"><span>Delay between keys</span><span class="v" id="hid-pak-delay-value"></span></div><input type="range" id="hid-pak-delay-slider"></div>
+                <div class="divider" style="margin-top:4px"></div>
+                <div class="row"><span class="grow">Hide text</span><label class="tg"><input type="checkbox" id="hid-pak-secure-switch" ><span></span></label></div>
+                <div class="row"><span class="grow">Confirm before sending</span><label class="tg"><input type="checkbox" id="hid-pak-ask-switch" checked><span></span></label></div>
+                <div class="sticky-bottom"><button class="primary block" id="hid-pak-button" disabled data-wm-menu-force-hide><svg class="ic"><use href="#i-keyboard"/></svg>Send keystrokes</button></div>
+              </div>
+              <div id="ui-text-read" class="hidden" style="display:flex;flex-direction:column;flex:1">
+                <div class="feature-disabled" id="stream-ocr" style="flex-direction:column;flex:1">
+                  <div class="t" style="font-weight:600">Text recognition</div>
+                  <div class="muted" style="margin:4px 0 14px">PiKVM reads the selected area locally.</div>
+                  <div class="row"><span class="grow">Language</span><select class="inline" id="stream-ocr-lang-selector"></select></div>
+                  <button class="block" id="stream-ocr-button" style="margin:10px 0 14px"><svg class="ic"><use href="#i-scan"/></svg>Select area</button>
+                  <div class="note"><svg class="ic sm"><use href="#i-info"/></svg><span>Press Enter to read the selection<br>or Esc to cancel.</span></div>
+                  <div class="divider"></div>
+                  <div style="margin-bottom:8px">Recognized text</div>
+                  <textarea class="ocr-out" id="ui-ocr-result" readonly placeholder="Nothing read yet"></textarea>
+                  <div class="sticky-bottom"><button class="primary block" id="ui-ocr-copy" disabled><svg class="ic"><use href="#i-copy"/></svg>Copy text</button></div>
+                </div>
+                <div class="ocr-off note"><svg class="ic sm"><use href="#i-info"/></svg><span>Text recognition isn't available on this PiKVM.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MACROS -->
+          <div class="pbody hidden" data-tab="macros">
+            <div class="pview active" data-view="main">
+              <div class="phead"><h2>Macros</h2><button class="icon" data-collapse title="Hide panel"><svg class="ic"><use href="#i-panel-close"/></svg></button></div>
+              <div class="muted">Record keyboard, mouse, power and GPIO actions, then replay them.</div>
+              <div class="timer">
+                <div id="hid-recorder-time">00:00:00.0</div>
+                <div class="sub"><span id="hid-recorder-events-count">0</span> events, including delays</div>
+              </div>
+              <div class="rec-row">
+                <button id="hid-recorder-record" disabled><i class="rec-dot"></i>Record</button>
+                <button id="hid-recorder-stop" disabled><svg class="ic"><use href="#i-stop"/></svg>Stop</button>
+                <button class="primary" id="hid-recorder-play" disabled><svg class="ic"><use href="#i-play"/></svg>Play</button>
+              </div>
+              <div class="row"><span class="grow">Repeat until stopped</span><label class="tg"><input type="checkbox" id="hid-recorder-loop-switch" disabled><span></span></label></div>
+              <div class="divider"></div>
+              <button class="li" id="hid-recorder-upload" disabled><svg class="ic"><use href="#i-file-up"/></svg><span class="grow">Import script</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+              <button class="li" id="hid-recorder-download" disabled><svg class="ic"><use href="#i-file-down"/></svg><span class="grow">Export script</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+              <button class="li danger" id="hid-recorder-clear" disabled><svg class="ic"><use href="#i-trash"/></svg><span class="grow">Clear recording</span></button>
+              <input id="hid-recorder-new-script-file" type="file" style="display:none">
+              <div class="divider"></div>
+              <div class="note"><svg class="ic sm"><use href="#i-info"/></svg><span>PiKVM does not save recordings. Export a script to keep it.</span></div>
+            </div>
+          </div>
+
+          <!-- DRIVE -->
+          <div class="pbody hidden" data-tab="drive">
+            <div class="pview active" data-view="main">
+              <div class="phead"><h2>Virtual drive</h2><button class="icon" data-collapse title="Hide panel"><svg class="ic"><use href="#i-panel-close"/></svg></button></div>
+              <div class="drive-status"><svg class="ic"><use href="#i-plug"/></svg><span id="msd-status">Unavailable</span><button class="link" id="msd-reset-button">Reset</button></div>
+
+              <div class="alert hidden" id="msd-message-offline"><svg class="ic"><use href="#i-alert"/></svg><div><b>Virtual drive is offline</b></div></div>
+              <div class="alert hidden" id="msd-message-image-broken"><svg class="ic"><use href="#i-alert"/></svg><div><b>The current image is broken</b><span>The upload may have been interrupted.</span></div></div>
+              <div class="alert hidden" id="msd-message-out-of-storage"><svg class="ic"><use href="#i-alert"/></svg><div><b>The current image is outside storage</b><span>It was connected manually with kvmd-otgmsd.</span></div></div>
+              <div class="alert info hidden" id="msd-message-downloads"><svg class="ic"><use href="#i-info"/></svg><div><b>An image is being downloaded from PiKVM</b><span>Please wait.</span></div></div>
+              <div class="alert info hidden" id="msd-message-another-user-uploads"><svg class="ic"><use href="#i-info"/></svg><div><b>Another user is uploading an image</b></div></div>
+
+              <div style="margin-bottom:8px">Disk image</div>
+              <select id="msd-image-selector" disabled></select>
+              <div class="img-meta"><svg class="ic sm"><use href="#i-disc"/></svg><span id="msd-image-size">N/A</span><span>&middot;</span><span id="msd-image-proto">N/A</span></div>
+              <div class="img-actions">
+                <button id="msd-download-button" disabled><svg class="ic sm"><use href="#i-download"/></svg>Download</button>
+                <button id="msd-remove-button" disabled><svg class="ic sm"><use href="#i-trash"/></svg>Delete</button>
+                <button data-goto="images"><svg class="ic sm"><use href="#i-filter"/></svg>Filter &amp; sort</button>
+              </div>
+              <hr id="msd-insert-hr" class="hidden">
+              <div class="two">
+                <button id="msd-new-select-button" disabled>Upload new image</button>
+                <button id="msd-remote-select-button" disabled>Bind remote image</button>
+              </div>
+              <div class="sub-box hidden" id="msd-new-sub">
+                <label class="f">Choose a local file<input id="msd-new-file" type="file"></label>
+                <label class="f">Or download from a URL<input id="msd-new-url" type="text" placeholder="http | https"></label>
+                <label class="f hidden" id="msd-new-part">Upload partition<select id="msd-new-part-selector"></select></label>
+                <button class="primary" id="msd-new-upload-button" disabled>Start uploading</button>
+                <div class="note"><svg class="ic sm"><use href="#i-info"/></svg><span>Keep this page open until the upload finishes. Hiding the stream speeds it up.</span></div>
+              </div>
+              <div class="sub-box hidden" id="msd-remote-sub">
+                <label class="f"><a target="_blank" href="https://docs.pikvm.org/msd/#binding-remote-images">Remote URL</a><input id="msd-remote-url-input" type="text" placeholder="http | https | smb | nfs | sftp | nbd"></label>
+                <label class="f">Username<input id="msd-remote-user-input" type="text" autocapitalize="off"></label>
+                <label class="f">Password<input id="msd-remote-passwd-input" type="password" autocapitalize="off"></label>
+                <div class="row"><span class="grow">Verify host</span><label class="tg"><input type="checkbox" id="msd-remote-verify-switch" checked><span></span></label></div>
+                <button class="primary" id="msd-remote-bind-button" disabled>Bind the remote image</button>
+              </div>
+              <div class="sub-box hidden" id="msd-uploading-sub">
+                <div class="row"><span class="grow muted">New image</span><span id="msd-uploading-name"></span></div>
+                <div class="row"><span class="grow muted">Upload size</span><span id="msd-uploading-size"></span></div>
+                <div class="progress" id="msd-uploading-progress"><span class="progress-value" id="msd-uploading-progress-value"></span></div>
+                <button id="msd-new-abort-button" disabled>Abort uploading</button>
+              </div>
+
+              <div class="divider"></div>
+              <div style="margin-bottom:10px">Emulation mode</div>
+              <div class="seg">
+                <input type="radio" id="msd-mode-radio-1" name="msd-mode-radio" value="1" checked><label for="msd-mode-radio-1">CD/DVD</label>
+                <input type="radio" id="msd-mode-radio-0" name="msd-mode-radio" value="0"><label for="msd-mode-radio-0">Flash drive</label>
+              </div>
+              <div class="row" style="margin-top:12px"><div class="grow"><div class="t">Allow writes</div><div class="d">CD/DVD images are read-only.</div></div><label class="tg"><input type="checkbox" id="msd-rw-switch" disabled><span></span></label></div>
+              <div class="alert info hidden" id="msd-message-too-big-for-dvd" style="margin-top:10px"><svg class="ic"><use href="#i-info"/></svg><div><b>This image is too big for CD/DVD</b><span>The mode is forced to Flash.</span></div></div>
+              <div class="alert hidden" id="msd-message-rw-enabled" style="margin-top:10px"><svg class="ic"><use href="#i-alert"/></svg><div><b>Writes are enabled</b><span>Don't power off PiKVM while this is on, and use read-only where you can to spare the SD card.</span></div></div>
+              <div class="divider"></div>
+              <div id="msd-storages"></div>
+              <div class="sticky-bottom">
+                <button class="primary block" id="msd-connect-button"><svg class="ic"><use href="#i-plug"/></svg>Connect drive</button>
+                <button class="block hidden" id="msd-disconnect-button"><svg class="ic"><use href="#i-unplug"/></svg>Disconnect drive</button>
+              </div>
+            </div>
+            <div class="pview" data-view="images">
+              <div class="phead"><button class="icon" data-back title="Back"><svg class="ic"><use href="#i-arrow-left"/></svg></button><h2>Disk images</h2><button class="icon" data-collapse title="Hide panel"><svg class="ic"><use href="#i-panel-close"/></svg></button></div>
+              <input id="msd-filter-input" type="text" placeholder="Filter images">
+              <div style="margin:16px 0 8px" class="muted">Sort</div>
+              <div class="seg">
+                <input type="radio" id="msd-sorting-radio-name" name="msd-sorting-radio" value="name" checked><label for="msd-sorting-radio-name">Name</label>
+                <input type="radio" id="msd-sorting-radio-mtime" name="msd-sorting-radio" value="mtime"><label for="msd-sorting-radio-mtime">Newest first</label>
+              </div>
+              <div class="note" style="margin-top:16px"><svg class="ic sm"><use href="#i-info"/></svg><span>The filter and sort apply to the Disk image list.</span></div>
+              <div class="sticky-bottom"><button class="primary block" data-back><svg class="ic"><use href="#i-check"/></svg>Done</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- --------------------------------------------------------- SETTINGS -->
+        <div class="pmode" data-mode="settings">
+          <nav class="tabs" data-group="settings">
+            <button class="tab active" data-tab="video"><svg class="ic"><use href="#i-video"/></svg>Video</button>
+            <button class="tab" data-tab="input"><svg class="ic"><use href="#i-mouse"/></svg>Input</button>
+            <button class="tab" data-tab="interface"><svg class="ic"><use href="#i-layout"/></svg>Interface</button>
+            <button class="tab" data-tab="system"><svg class="ic"><use href="#i-server"/></svg>System</button>
+          </nav>
+
+          <!-- VIDEO -->
+          <div class="pbody" data-tab="video">
+            <div class="phead"><h2>Video settings</h2><button class="icon" data-close-mode title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+            <div class="alert hidden" id="stream-message-no-webrtc"><svg class="ic"><use href="#i-alert"/></svg><div><b>This browser doesn't support WebRTC</b></div></div>
+            <div class="alert hidden" id="stream-message-no-vd"><svg class="ic"><use href="#i-alert"/></svg><div><b>Direct H.264 isn't supported here</b><span>It needs a secure (HTTPS) connection and a browser with WebCodecs.</span></div></div>
+            <div class="alert hidden" id="stream-message-no-h264"><svg class="ic"><use href="#i-alert"/></svg><div><b>This browser doesn't support H.264</b></div></div>
+            <div class="feature-disabled" id="stream-mode" style="margin-bottom:18px">
+              <div style="margin-bottom:10px"><a target="_blank" href="https://docs.pikvm.org/webrtc" style="color:inherit">Stream format</a></div>
+              <div class="seg cards">
+                <input type="radio" id="stream-mode-radio-janus" name="stream-mode-radio" value="janus"><label for="stream-mode-radio-janus">WebRTC<small>H.264</small></label>
+                <input type="radio" id="stream-mode-radio-media" name="stream-mode-radio" value="media"><label for="stream-mode-radio-media">Direct<small>H.264</small></label>
+                <input type="radio" id="stream-mode-radio-mjpeg" name="stream-mode-radio" value="mjpeg" checked><label for="stream-mode-radio-mjpeg">Legacy<small>MJPEG</small></label>
+              </div>
+            </div>
+            <div class="row feature-disabled" id="stream-resolution"><span class="grow">Resolution</span><select class="inline" id="stream-resolution-selector" disabled></select></div>
+            <div class="slider-row"><div class="head"><span>Frame rate limit</span><span class="v" id="stream-desired-fps-value"></span></div><input type="range" id="stream-desired-fps-slider" disabled></div>
+            <div class="slider-row feature-disabled" id="stream-quality"><div class="head"><span>JPEG quality</span><span class="v" id="stream-quality-value"></span></div><input type="range" id="stream-quality-slider" disabled></div>
+            <div class="slider-row feature-disabled" id="stream-h264-bitrate"><div class="head"><span>H.264 bitrate</span><span class="v" id="stream-h264-bitrate-value"></span></div><input type="range" id="stream-h264-bitrate-slider" disabled></div>
+            <div class="slider-row feature-disabled" id="stream-h264-gop"><div class="head"><span><a target="_blank" href="https://docs.pikvm.org/video#settings" style="color:inherit">Keyframe interval</a></span><span class="v" id="stream-h264-gop-value"></span></div><input type="range" id="stream-h264-gop-slider" disabled></div>
+            <div class="feature-disabled" id="stream-orient" style="margin:6px 0 4px">
+              <div style="margin-bottom:10px">Rotation</div>
+              <div class="seg">
+                <input type="radio" id="stream-orient-radio-0" name="stream-orient-radio" value="0" checked><label for="stream-orient-radio-0">Default</label>
+                <input type="radio" id="stream-orient-radio-90" name="stream-orient-radio" value="90"><label for="stream-orient-radio-90">90&deg;</label>
+                <input type="radio" id="stream-orient-radio-180" name="stream-orient-radio" value="180"><label for="stream-orient-radio-180">180&deg;</label>
+                <input type="radio" id="stream-orient-radio-270" name="stream-orient-radio" value="270"><label for="stream-orient-radio-270">270&deg;</label>
+              </div>
+            </div>
+            <div class="feature-disabled" id="stream-multimedia">
+              <div class="divider"></div>
+              <div class="section-label">Audio &amp; devices</div>
+              <div class="row"><div class="grow"><div class="t">Multimedia</div><div class="d">Turns everything below on or off at once.</div></div><label class="tg"><input type="checkbox" id="stream-multimedia-switch" ><span></span></label></div>
+              <div class="feature-disabled" id="stream-audio">
+                <div class="slider-row"><div class="head"><span>Audio volume</span><span class="v" id="stream-audio-volume-value"></span></div>
+                  <div class="row" style="padding:0;min-height:0"><input type="range" id="stream-audio-volume-slider" disabled><div class="vu progress" id="stream-audio-vu-progress" title="Volume level on the remote host"><span class="progress-value" id="stream-audio-vu-value"></span></div></div></div>
+              </div>
+              <div class="feature-disabled" id="stream-mic">
+                <div class="row"><span class="grow">Microphone</span><label class="tg"><input type="checkbox" id="stream-mic-switch" disabled><span></span></label></div>
+                <div class="row" style="padding-top:0"><select id="stream-mic-selector" disabled></select><div class="vu progress" id="stream-mic-vu-progress" title="How well PiKVM can hear you"><span class="progress-value" id="stream-mic-vu-value"></span></div></div>
+              </div>
+              <div class="feature-disabled" id="stream-mic-raw">
+                <div class="row"><div class="grow"><div class="t">Raw microphone</div><div class="d">Turn off noise suppression and auto gain.</div></div><label class="tg"><input type="checkbox" id="stream-mic-raw-switch" disabled><span></span></label></div>
+              </div>
+              <div class="feature-disabled" id="stream-camera">
+                <div class="row"><span class="grow">Camera</span><label class="tg"><input type="checkbox" id="stream-camera-switch" disabled><span></span></label></div>
+                <select id="stream-camera-selector" disabled></select>
+              </div>
+            </div>
+            <div class="divider"></div>
+            <div class="row"><span class="grow">Show stream</span><label class="tg"><input type="checkbox" id="ui-show-stream-switch" checked><span></span></label></div>
+            <button class="link" id="stream-reset-button" style="align-self:flex-start;margin-top:10px"><svg class="ic sm"><use href="#i-refresh"/></svg>Reset stream</button>
+          </div>
+
+          <!-- INPUT -->
+          <div class="pbody hidden" data-tab="input">
+            <div class="phead"><h2>Keyboard &amp; mouse</h2><button class="icon" data-close-mode title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+            <div class="section-label">Keyboard</div>
+            <div class="row"><span class="grow"><a target="_blank" href="https://docs.pikvm.org/shortcuts" style="color:inherit">Shortcut modifier</a></span><select class="inline" id="hid-keyboard-magic-selector"></select></div>
+            <div class="feature-disabled" id="hid-outputs-keyboard" style="margin:8px 0">
+              <div style="margin-bottom:8px">Keyboard mode</div>
+              <div class="seg" id="hid-outputs-keyboard-box"></div>
+            </div>
+            <div class="row"><div class="grow"><div class="t">Sync Caps Lock with host</div><div class="d">Requires a working Caps Lock light.</div></div><label class="tg"><input type="checkbox" id="hid-keyboard-sync-caps-switch" ><span></span></label></div>
+            <div class="row"><span class="grow">Swap left Ctrl and Caps Lock</span><label class="tg"><input type="checkbox" id="hid-keyboard-swap-cc-switch" ><span></span></label></div>
+            <div class="divider"></div>
+            <div class="section-label">Mouse</div>
+            <div class="feature-disabled" id="hid-outputs-mouse" style="margin-bottom:14px">
+              <div class="seg" id="hid-outputs-mouse-box"></div>
+            </div>
+            <div class="slider-row"><div class="head"><span>Polling interval</span><span class="v" id="hid-mouse-rate-value"></span></div><input type="range" id="hid-mouse-rate-slider"></div>
+            <div class="feature-disabled" id="hid-mouse-absolute">
+              <div class="row"><div class="grow"><div class="t">Show pointer dot</div><div class="d">Mark the pointer in absolute mode.</div></div><label class="tg"><input type="checkbox" id="hid-mouse-dot-switch" checked><span></span></label></div>
+            </div>
+            <div class="feature-disabled" id="hid-mouse-relative">
+              <div class="slider-row"><div class="head"><span>Relative sensitivity</span><span class="v" id="hid-mouse-sens-value"></span></div><input type="range" id="hid-mouse-sens-slider"></div>
+              <div class="slider-row feature-disabled" id="hid-mouse-boost"><div class="head"><span>Relative boost (Firefox on Wayland)</span><span class="v" id="hid-mouse-boost-value"></span></div><input type="range" id="hid-mouse-boost-slider"></div>
+              <div class="row"><span class="grow">Squash relative moves</span><label class="tg"><input type="checkbox" id="hid-mouse-squash-switch" checked><span></span></label></div>
+            </div>
+            <div class="slider-row"><div class="head"><span>Scroll rate</span><span class="v" id="hid-mouse-scroll-value"></span></div><input type="range" id="hid-mouse-scroll-slider"></div>
+            <div class="row"><span class="grow">Cumulative scrolling</span><label class="tg"><input type="checkbox" id="hid-mouse-cumulative-scrolling-switch" ><span></span></label></div>
+            <div class="row"><span class="grow">Reverse vertical scrolling</span><label class="tg"><input type="checkbox" id="hid-mouse-reverse-scrolling-y-switch" ><span></span></label></div>
+            <div class="row"><span class="grow">Reverse horizontal scrolling</span><label class="tg"><input type="checkbox" id="hid-mouse-reverse-scrolling-x-switch" ><span></span></label></div>
+            <div class="divider"></div>
+            <button class="link" id="hid-reset-button" disabled style="align-self:flex-start"><svg class="ic sm"><use href="#i-refresh"/></svg>Reset keyboard and mouse</button>
+          </div>
+
+          <!-- INTERFACE -->
+          <div class="pbody hidden" data-tab="interface">
+            <div class="phead"><h2>Web interface</h2><button class="icon" data-close-mode title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+            <div style="margin-bottom:10px">Color theme</div>
+            <div class="theme-dd" id="ui-theme-dd">
+              <button class="theme-dd-btn" id="ui-theme-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="ui-theme-list">
+                <span class="tc-swatch" id="ui-theme-dd-swatch"></span>
+                <span class="tc-text"><span class="tc-name" id="ui-theme-dd-name">Blue</span><span class="tc-meta" id="ui-theme-dd-meta">Built in</span></span>
+                <svg class="ic dd-caret"><use href="#i-chev-down"/></svg>
+              </button>
+              <div class="theme-dd-menu hidden" id="ui-theme-list" role="listbox" aria-label="Color theme"></div>
+            </div>
+            <div style="margin:16px 0 10px">Layout theme</div>
+            <div class="theme-dd" id="ui-layout-dd">
+              <button class="theme-dd-btn" id="ui-layout-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="ui-layout-list">
+                <span class="tc-swatch tc-layout" id="ui-layout-dd-swatch"><svg class="ic"><use href="#i-layout"/></svg></span>
+                <span class="tc-text"><span class="tc-name" id="ui-layout-dd-name">Standard</span><span class="tc-meta" id="ui-layout-dd-meta">Built in</span></span>
+                <svg class="ic dd-caret"><use href="#i-chev-down"/></svg>
+              </button>
+              <div class="theme-dd-menu hidden" id="ui-layout-list" role="listbox" aria-label="Layout theme"></div>
+            </div>
+            <div class="theme-actions">
+              <button id="ui-theme-upload-button"><svg class="ic sm"><use href="#i-file-up"/></svg>Upload theme</button>
+              <input type="file" id="ui-theme-upload" accept=".css,.json,text/css,application/json" hidden>
+            </div>
+            <div class="theme-actions">
+              <button id="ui-theme-template"><svg class="ic sm"><use href="#i-download"/></svg>Color template</button>
+              <button id="ui-layout-template"><svg class="ic sm"><use href="#i-download"/></svg>Layout template</button>
+            </div>
+            <div class="small theme-error hidden" id="ui-theme-error" role="alert"></div>
+            <div class="muted small theme-note" id="ui-theme-note"></div>
+            <div class="divider"></div>
+            <div style="margin-bottom:10px">Device type</div>
+            <div class="seg">
+              <input type="radio" id="page-ui-type-radio-auto" name="page-ui-type-radio" value="auto" checked><label for="page-ui-type-radio-auto">Auto</label>
+              <input type="radio" id="page-ui-type-radio-desktop" name="page-ui-type-radio" value="desktop"><label for="page-ui-type-radio-desktop">Desktop</label>
+              <input type="radio" id="page-ui-type-radio-mobile" name="page-ui-type-radio" value="mobile"><label for="page-ui-type-radio-mobile">Mobile</label>
+            </div>
+            <div class="muted small" style="margin-top:8px">Auto adapts input handling to your device. Changing it reloads the page.</div>
+            <div class="divider"></div>
+            <div class="section-label">Browser tab</div>
+            <div class="row"><div class="grow"><div class="t">Confirm before closing</div><div class="d">Ask before leaving the console.</div></div><label class="tg"><input type="checkbox" id="page-close-ask-switch" checked><span></span></label></div>
+            <div class="row"><div class="grow"><div class="t">Fill the tab by default</div><div class="d">Start with the tools panel hidden.</div></div><label class="tg"><input type="checkbox" id="page-full-tab-stream-switch" ><span></span></label></div>
+            <div class="row"><div class="grow"><div class="t">Pause video in inactive tabs</div><div class="d">Resume when you return to the tab.</div></div><label class="tg"><input type="checkbox" id="stream-suspend-switch" ><span></span></label></div>
+            <div class="divider"></div>
+            <div id="ui-default-interface">
+            <div class="section-label">Default interface</div>
+            <div class="row"><div class="grow"><div class="t">Open this interface by default</div><div class="d">Your PiKVM's address and sign-in page open this interface instead of the classic one, for everyone.</div></div><label class="tg"><input type="checkbox" id="ui-open-new-switch" disabled><span></span></label></div>
+            <div class="small theme-error hidden" id="ui-open-new-error" role="alert"></div>
+            <div class="muted small theme-note" id="ui-open-new-note"></div>
+            <div class="divider"></div>
+            </div>
+            <button class="li" id="ui-preview-fullscreen"><svg class="ic"><use href="#i-fullscreen"/></svg><span class="grow">Preview full screen</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            <div class="spacer"></div>
+            <a class="muted small" href="../../kvm/">Open the classic PiKVM interface</a>
+          </div>
+
+          <!-- SYSTEM -->
+          <div class="pbody hidden" data-tab="system">
+            <div class="phead"><h2>System</h2><button class="icon" data-close-mode title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+            <div class="section-label">Host connection</div>
+            <div class="feature-disabled" id="v3-usb-breaker">
+              <div class="row"><div class="grow"><div class="t">Main USB connection</div><div class="d">Simulate plugging in the USB cable.</div></div><label class="tg"><input class="__gpio-switch-__v3_usb_breaker__ gpio-switch" disabled type="checkbox" id="__gpio-switch-__v3_usb_breaker__" data-gpio-channel="__v3_usb_breaker__" data-gpio-confirm-off="Turning off this switch will disconnect the main USB from the host.  Are you sure you want to continue?"><span></span></label></div>
+            </div>
+            <div class="feature-disabled" id="hid-connect">
+              <div class="row"><div class="grow"><div class="t">Connect keyboard and mouse</div><div class="d">Control the keyboard and mouse emulator.</div></div><label class="tg"><input type="checkbox" id="hid-connect-switch" checked><span></span></label></div>
+            </div>
+            <div class="row"><div class="grow"><div class="t">Release keys immediately</div><div class="d">Use on unreliable connections.</div></div><label class="tg"><input type="checkbox" id="hid-keyboard-bad-link-switch" ><span></span></label></div>
+            <div class="row"><div class="grow"><div class="t">Mute keyboard and mouse</div><div class="d">Block input to the remote host.</div></div><label class="tg"><input type="checkbox" id="hid-mute-switch" ><span></span></label></div>
+            <div class="feature-disabled" id="hid-jiggler">
+              <div class="row"><div class="grow"><div class="t"><a target="_blank" href="https://docs.pikvm.org/mouse_jiggler" style="color:inherit">Mouse jiggler</a></div><div class="d">Keep the host awake.</div></div><label class="tg"><input type="checkbox" id="hid-jiggler-switch" disabled><span></span></label></div>
+            </div>
+            <div class="feature-disabled" id="v4-locator">
+              <div class="row"><div class="grow"><div class="t">Locator LED</div><div class="d">Blink the light on the PiKVM case.</div></div><label class="tg"><input class="__gpio-switch-__v4_locator__ gpio-switch" disabled type="checkbox" id="__gpio-switch-__v4_locator__" data-gpio-channel="__v4_locator__" data-gpio-confirm-off=""><span></span></label></div>
+            </div>
+            <div class="feature-disabled" id="gpio-dropdown">
+              <div class="divider"></div>
+              <div class="section-label">GPIO</div>
+              <div id="gpio-menu"></div>
+            </div>
+            <div class="divider"></div>
+            <div class="section-label">Device tools</div>
+            <button class="li" id="ui-open-terminal"><svg class="ic"><use href="#i-terminal"/></svg><span class="grow">Open terminal</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            <button class="li" id="open-log-button"><svg class="ic"><use href="#i-list"/></svg><span class="grow">View log</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            <button class="li" data-wm-window-show="about-window"><svg class="ic"><use href="#i-info"/></svg><span class="grow">About PiKVM</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            <div class="feature-disabled" id="system-tool-wol">
+              <button class="li __gpio-button-__wol__ __gpio-button" data-gpio-channel="__wol__" data-gpio-confirm="Are you sure to send Wake-on-LAN packet to the host?"><svg class="ic"><use href="#i-zap"/></svg><span class="grow">Wake on LAN</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ------------------------------------------------------------ POWER -->
+        <div class="pmode" data-mode="power">
+          <div class="ptop"><h2><svg class="ic title-ic"><use href="#i-power"/></svg>Host power</h2><button class="icon" data-close-mode title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="pbody">
+            <div class="power-host">
+              <div class="name"><span id="ui-power-host">Host</span><span class="state off" id="ui-power-state"><i class="dot"></i><span>Off</span></span></div>
+              <div class="hdd">Disk activity<b id="ui-power-hdd">Idle</b></div>
+            </div>
+            <div class="power-actions">
+              <div class="section-label">Power button</div>
+              <button class="li" id="atx-power-button" disabled data-ui-confirm="short"><svg class="ic"><use href="#i-power"/></svg><span class="grow"><span>Short press</span><div class="d">Ask the operating system to shut down, or turn the host on.</div></span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+              <div class="divider"></div>
+              <div class="section-label danger">Forced actions</div>
+              <button class="li danger" id="atx-reset-button" disabled data-ui-confirm="reset"><svg class="ic"><use href="#i-rotate"/></svg><span class="grow"><span>Reset host</span><div class="d">Restart immediately. Unsaved work may be lost.</div></span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+              <button class="li danger" id="atx-power-button-long" disabled data-ui-confirm="long"><svg class="ic"><use href="#i-power-off"/></svg><span class="grow"><span>Force power off</span><div class="d">Hold the power button to cut power. Unsaved work may be lost.</div></span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+              <div class="spacer"></div>
+              <div class="divider"></div>
+              <div class="row"><span class="grow">Confirm power actions</span><label class="tg"><input type="checkbox" id="ui-atx-confirm-switch" checked><span></span></label></div>
+              <span class="hidden"><label class="tg"><input type="checkbox" id="atx-ask-switch" ><span></span></label></span>
+            </div>
+            <div class="confirm-view" id="ui-confirm-view">
+              <div class="big-ic" id="ui-confirm-ic"><svg class="ic lg"><use href="#i-power"/></svg></div>
+              <h3 id="ui-confirm-title">Press power button?</h3>
+              <p id="ui-confirm-text"></p>
+              <div class="confirm-buttons"><button id="ui-confirm-cancel">Cancel</button><button class="primary" id="ui-confirm-ok">Press button</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------------------------------------------------------- ACCOUNT -->
+        <div class="pmode" data-mode="account">
+          <div class="ptop"><h2>Account</h2><button class="icon" data-close-mode title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="pbody">
+            <div class="acct-host"><svg class="ic"><use href="#i-monitor"/></svg><span id="ui-acct-host">PiKVM</span></div>
+            <button class="li" id="ui-acct-home" data-href="../"><svg class="ic"><use href="#i-grid"/></svg><span class="grow">Device home</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            <button class="li" id="ui-acct-settings"><svg class="ic"><use href="#i-gear"/></svg><span class="grow">Settings</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            <div class="divider"></div>
+            <button class="li" data-href="https://docs.pikvm.org"><svg class="ic"><use href="#i-book"/></svg><span class="grow">Documentation</span><svg class="ic sm chev"><use href="#i-external"/></svg></button>
+            <button class="li" data-href="https://pikvm.org/support"><svg class="ic"><use href="#i-lifebuoy"/></svg><span class="grow">Support</span><svg class="ic sm chev"><use href="#i-external"/></svg></button>
+            <button class="li" data-wm-window-show="about-window"><svg class="ic"><use href="#i-info"/></svg><span class="grow">About PiKVM</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
+            <div class="divider"></div>
+            <div class="sticky-bottom"><button class="block" id="ui-signout"><svg class="ic"><use href="#i-logout"/></svg>Sign out</button></div>
+          </div>
+        </div>
+
+        <!-- --------------------------------------------------------- TERMINAL -->
+        <div class="pmode" data-mode="terminal">
+          <div class="pbody">
+            <div class="phead"><h2>Remote computer</h2></div>
+            <div class="preview"><img id="ui-preview-img" alt=""></div>
+            <button class="block" id="ui-return-console"><svg class="ic"><use href="#i-monitor"/></svg>Switch to console</button>
+            <div class="divider"></div>
+            <div class="note"><svg class="ic sm"><use href="#i-info"/></svg><span>The terminal controls PiKVM itself. Use the console for the computer shown above. Switching tabs keeps this session open.</span></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Phone only: keyboard dock (types with the phone's own keyboard) -->
+    <div id="ui-kbd-dock" class="menu hidden">
+      <div class="kd-row">
+        <input id="ui-kbd-live" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" placeholder="Tap here to type on the host">
+        <button id="ui-kbd-full" title="Full PiKVM keyboard"><svg class="ic"><use href="#i-keyboard"/></svg>Full</button>
+      </div>
+      <div class="kd-keys">
+        <button data-keyboard-shortcut="Escape">Esc</button>
+        <button data-keyboard-shortcut="Tab">Tab</button>
+        <button data-keyboard-shortcut="ArrowLeft" title="Left">&larr;</button>
+        <button data-keyboard-shortcut="ArrowUp" title="Up">&uarr;</button>
+        <button data-keyboard-shortcut="ArrowDown" title="Down">&darr;</button>
+        <button data-keyboard-shortcut="ArrowRight" title="Right">&rarr;</button>
+        <button data-keyboard-shortcut="Backspace" id="ui-kd-bksp" title="Backspace">&#9003;</button>
+        <button data-keyboard-shortcut="Enter" id="ui-kd-enter" title="Enter">&#8629;</button>
+      </div>
+      <div class="kd-keys">
+        <button class="os-only os-win os-linux" data-keyboard-shortcut="ControlLeft KeyC">Ctrl C</button>
+        <button class="os-only os-win os-linux" data-keyboard-shortcut="ControlLeft KeyV">Ctrl V</button>
+        <button class="os-only os-win os-linux" data-keyboard-shortcut="ControlLeft KeyZ">Ctrl Z</button>
+        <button class="os-only os-mac" data-keyboard-shortcut="MetaLeft KeyC" title="Command + C">&#8984; C</button>
+        <button class="os-only os-mac" data-keyboard-shortcut="MetaLeft KeyV" title="Command + V">&#8984; V</button>
+        <button class="os-only os-mac" data-keyboard-shortcut="MetaLeft KeyZ" title="Command + Z">&#8984; Z</button>
+        <button data-keyboard-shortcut="Delete">Del</button>
+        <button data-keyboard-shortcut="Home">Home</button>
+        <button data-keyboard-shortcut="End">End</button>
+        <button class="os-only os-win" data-keyboard-shortcut="MetaLeft" title="Windows key">Win</button>
+        <button class="os-only os-mac" data-keyboard-shortcut="MetaLeft" title="Command key">Cmd</button>
+        <button class="os-only os-linux" data-keyboard-shortcut="MetaLeft" title="Super key">Super</button>
+      </div>
+    </div>
+
+    <!-- Phone only: keyboard and mouse docks -->
+    <nav id="ui-mbar">
+      <button id="ui-mb-kbd"><svg class="ic"><use href="#i-keyboard"/></svg>Keyboard</button>
+      <button id="ui-mb-mouse"><svg class="ic"><use href="#i-mouse"/></svg>Mouse</button>
+    </nav>
+
+    <div id="ui-backdrop" class="hidden"></div>
+
+    <!-- Stock floating windows, used as-is -->
+    <div class="hidden window" id="stream-ocr-window">
+<div class="hidden" id="stream-ocr-selection"></div>
+</div>
+    <div class="hidden window" data-wm-window-show-centered="" id="keyboard-window">
+<div class="window-header" id="keyboard-window-header">
+<div class="window-grab">Keyboard</div>
+<div class="window-buttons">
+<button data-wm-window-set-original=""></button>
+<button data-wm-window-close=""></button>
+</div>
+</div>
+<div align="center" class="keypad" id="keyboard-desktop">
+<div class="keypad-block">
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Escape">
+<div class="label">Esc
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="empty" style="width:24px">
+<div class="label"> </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F1">
+<div class="label">F1
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F2">
+<div class="label">F2
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F3">
+<div class="label">F3
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F4">
+<div class="label">F4
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="empty" style="width:10px">
+<div class="label"> </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F5">
+<div class="label">F5
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F6">
+<div class="label">F6
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F7">
+<div class="label">F7
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F8">
+<div class="label">F8
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="empty" style="width:10px">
+<div class="label"> </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F9">
+<div class="label">F9
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F10">
+<div class="label">F10
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F11">
+<div class="label">F11
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="F12">
+<div class="label">F12
+                  </div>
+</div>
+</div>
+<hr/>
+<div class="keypad-row">
+<div class="key" data-keypad-code="Backquote">
+<div class="label">~<br/>`
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit1">
+<div class="label">!<br/>1
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit2">
+<div class="label">@<br/>2
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit3">
+<div class="label">#<br/>3
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit4">
+<div class="label">$<br/>4
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit5">
+<div class="label">%<br/>5
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit6">
+<div class="label">^<br/>6
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit7">
+<div class="label">&amp;<br/>7
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit8">
+<div class="label">*<br/>8
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit9">
+<div class="label">(<br/>9
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit0">
+<div class="label">)<br/>0
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Minus">
+<div class="label">_<br/>-
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Equal">
+<div class="label">+<br/>=
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-1 right" data-keypad-code="Backspace">
+<div class="label">↤
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-1 left" data-keypad-code="Tab">
+<div class="label">⇤<br/>⇥
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyQ">
+<div class="label">Q
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyW">
+<div class="label">W
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyE">
+<div class="label">E
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyR">
+<div class="label">R
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyT">
+<div class="label">T
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyY">
+<div class="label">Y
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyU">
+<div class="label">U
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyI">
+<div class="label">I
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyO">
+<div class="label">O
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyP">
+<div class="label">P
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="BracketLeft">
+<div class="label">{<br/>[
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="BracketRight">
+<div class="label">}<br/>]
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Backslash">
+<div class="label">|<br/>\
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-2 left small" data-keypad-code="CapsLock">
+<div class="label"><img class="inline-lamp-small hid-keyboard-caps-led led-gray" src="../../share/svg/led-square.svg"/><br/> Caps Lock
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyA">
+<div class="label">A
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyS">
+<div class="label">S
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyD">
+<div class="label">D
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyF">
+<div class="label">F
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyG">
+<div class="label">G
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyH">
+<div class="label">H
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyJ">
+<div class="label">J
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyK">
+<div class="label">K
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyL">
+<div class="label">L
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Semicolon">
+<div class="label">:<br/>;
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Quote">
+<div class="label">"<br/>'
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-2 right small" data-keypad-code="Enter">
+<div class="label">Enter<br/>↵
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-3 left small" data-keypad-allow-autohold="" data-keypad-code="ShiftLeft">
+<div class="label"><b>•</b><br/>Shift
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyZ">
+<div class="label">Z
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyX">
+<div class="label">X
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyC">
+<div class="label">C
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyV">
+<div class="label">V
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyB">
+<div class="label">B
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyN">
+<div class="label">N
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyM">
+<div class="label">M
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Comma">
+<div class="label">&lt;<br/>,
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Period">
+<div class="label">&gt;<br/>.
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Slash">
+<div class="label">?<br/>/
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-3 right small" data-keypad-allow-autohold="" data-keypad-code="ShiftRight">
+<div class="label"><b>•</b><br/>Shift
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-1 left small" data-keypad-allow-autohold="" data-keypad-code="ControlLeft">
+<div class="label"><b>•</b><br/>Ctrl
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-1 left small" data-keypad-allow-autohold="" data-keypad-code="MetaLeft">
+<div class="label"><b>•</b><br/>Win
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-1 left small" data-keypad-allow-autohold="" data-keypad-code="AltLeft">
+<div class="label"><b>•</b><br/>Alt
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-4" data-keypad-code="Space">
+<div class="label">
+</div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-1 right small" data-keypad-allow-autohold="" data-keypad-code="AltRight">
+<div class="label"><b>•</b><br/>Alt
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-1 right small" data-keypad-allow-autohold="" data-keypad-code="MetaRight">
+<div class="label"><b>•</b><br/>Win
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="ContextMenu">
+<div class="label"><br/>Menu
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-1 right small" data-keypad-allow-autohold="" data-keypad-code="ControlRight">
+<div class="label"><b>•</b><br/>Ctrl
+                  </div>
+</div>
+</div>
+</div>
+<div class="keypad-block">
+<div class="keypad-row">
+<div class="key small" data-keypad-allow-autohold="" data-keypad-code="PrintScreen">
+<div class="label"><b>•</b><br/>Pt/Sq
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="ScrollLock">
+<div class="label"><img class="inline-lamp-small hid-keyboard-scroll-led led-gray" src="../../share/svg/led-square.svg"/><br/> ScrLk
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Pause">
+<div class="label">P/Brk
+                  </div>
+</div>
+</div>
+<hr/>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Insert">
+<div class="label">Ins
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Home">
+<div class="label">Home
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="PageUp">
+<div class="label">PgUp
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Delete">
+<div class="label">Del
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="End">
+<div class="label">End
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="PageDown">
+<div class="label">PgDn
+                  </div>
+</div>
+</div>
+<div class="keypad-row"></div>
+<div class="keypad-row">
+<div class="empty">
+<div class="label"> </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="ArrowUp">
+<div class="label">↑
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="empty">
+<div class="label"> </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key" data-keypad-code="ArrowLeft">
+<div class="label">←
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="ArrowDown">
+<div class="label">↓
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="ArrowRight">
+<div class="label">→
+                  </div>
+</div>
+</div>
+</div>
+<div class="keypad-block">
+<div class="keypad-row">
+<div class="empty small">
+<div class="label"> </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="empty small">
+<div class="label"> </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="empty small">
+<div class="label"> </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Power">
+<div class="label">PWR
+                  </div>
+</div>
+</div>
+<hr/>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="NumLock">
+<div class="label"><img class="inline-lamp-small hid-keyboard-num-led led-gray" src="../../share/svg/led-square.svg"/><br/> NmLk
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="NumpadDivide">
+<div class="label">/
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="NumpadMultiply">
+<div class="label">*
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="NumpadSubtract">
+<div class="label">-
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Numpad7">
+<div class="label">7<br/>Home
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Numpad8">
+<div class="label">8<br/>↑
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Numpad9">
+<div class="label">9<br/>PgUp
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="empty">
+<div class="label"> </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Numpad4">
+<div class="label">4<br/>←
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Numpad5">
+<div class="label">5<br/><br/>
+</div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Numpad6">
+<div class="label">6<br/>→
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="NumpadAdd">
+<div class="label">+
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Numpad1">
+<div class="label">1<br/>End
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Numpad2">
+<div class="label">2<br/>↓
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="Numpad3">
+<div class="label">3<br/>PgDn
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="empty">
+<div class="label"> </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Numpad0">
+<div class="label">0<br/>Ins
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="empty">
+<div class="label"> </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="NumpadDecimal">
+<div class="label">.<br/>Del
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="NumpadEnter">
+<div class="label">Ent
+                  </div>
+</div>
+</div>
+</div>
+<div class="keypad-block">
+<div class="keypad-row">
+<div class="key small" data-keypad-code="IntlBackslash">
+<div class="label">\<br/>|
+                  </div>
+</div>
+</div>
+<hr/>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="IntlYen">
+<div class="label">¥<br/>_
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-code="IntlRo">
+<div class="label">\<br/>ろ
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-allow-autohold="" data-keypad-code="KanaMode">
+<div class="label"><b>•</b><br/>Kana
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-allow-autohold="" data-keypad-code="NonConvert">
+<div class="label"><b>•</b><br/>N/Cnv
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key small" data-keypad-allow-autohold="" data-keypad-code="Convert">
+<div class="label"><b>•</b><br/>Cnv
+                  </div>
+</div>
+</div>
+</div>
+</div>
+<div align="center" class="keypad" id="keyboard-mobile">
+<div class="keypad-block">
+<div class="keypad-row">
+<div class="key small" data-keypad-code="Escape">
+<div class="label">Esc
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-0 small rounded-left" data-keypad-code="F1">
+<div class="label">F1
+                  </div>
+</div>
+<div class="key wide-0 small rounded-none" data-keypad-code="F2">
+<div class="label">F2
+                  </div>
+</div>
+<div class="key wide-0 small rounded-none" data-keypad-code="F3">
+<div class="label">F3
+                  </div>
+</div>
+<div class="key wide-0 small rounded-right" data-keypad-code="F4">
+<div class="label">F4
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-0 small rounded-left" data-keypad-code="F5">
+<div class="label">F5
+                  </div>
+</div>
+<div class="key wide-0 small rounded-none" data-keypad-code="F6">
+<div class="label">F6
+                  </div>
+</div>
+<div class="key wide-0 small rounded-none" data-keypad-code="F7">
+<div class="label">F7
+                  </div>
+</div>
+<div class="key wide-0 small rounded-right" data-keypad-code="F8">
+<div class="label">F8
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key wide-0 small rounded-left" data-keypad-code="F9">
+<div class="label">F9
+                  </div>
+</div>
+<div class="key wide-0 small rounded-none" data-keypad-code="F10">
+<div class="label">F10
+                  </div>
+</div>
+<div class="key wide-0 small rounded-none" data-keypad-code="F11">
+<div class="label">F11
+                  </div>
+</div>
+<div class="key wide-0 small rounded-right" data-keypad-code="F12">
+<div class="label">F12
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-allow-autohold="" data-keypad-code="PrintScreen">
+<div class="label"><b>•</b><br/>Pt/Sq
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="ScrollLock">
+<div class="label"><img class="inline-lamp-small hid-keyboard-scroll-led led-gray" src="../../share/svg/led-square.svg"/><br/> ScrLk
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="Pause">
+<div class="label">P/Brk
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="Insert">
+<div class="label">Ins
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="Home">
+<div class="label">Home
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="End">
+<div class="label">End
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="Delete">
+<div class="label">Del
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key" data-keypad-code="Backquote">
+<div class="label">~<br/>`
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit1">
+<div class="label">!<br/>1
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit2">
+<div class="label">@<br/>2
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit3">
+<div class="label">#<br/>3
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit4">
+<div class="label">$<br/>4
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit5">
+<div class="label">%<br/>5
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit6">
+<div class="label">^<br/>6
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit7">
+<div class="label">&amp;<br/>7
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit8">
+<div class="label">*<br/>8
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit9">
+<div class="label">(<br/>9
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Digit0">
+<div class="label">)<br/>0
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Minus">
+<div class="label">_<br/>-
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Equal">
+<div class="label">+<br/>=
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-2 right" data-keypad-code="Backspace" style="width: 101px">
+<div class="label">↤
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-1 left" data-keypad-code="Tab">
+<div class="label">⇤<br/>⇥
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyQ">
+<div class="label">Q
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyW">
+<div class="label">W
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyE">
+<div class="label">E
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyR">
+<div class="label">R
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyT">
+<div class="label">T
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyY">
+<div class="label">Y
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyU">
+<div class="label">U
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyI">
+<div class="label">I
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyO">
+<div class="label">O
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyP">
+<div class="label">P
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="BracketLeft">
+<div class="label">{<br/>[
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="BracketRight">
+<div class="label">}<br/>]
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-1 left" data-keypad-code="Backslash" style="width: 78px">
+<div class="label">|<br/>\
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-2 left small" data-keypad-code="CapsLock">
+<div class="label"><img class="inline-lamp-small hid-keyboard-caps-led led-gray" src="../../share/svg/led-square.svg"/><br/> Caps Lock
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyA">
+<div class="label">A
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyS">
+<div class="label">S
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyD">
+<div class="label">D
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyF">
+<div class="label">F
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyG">
+<div class="label">G
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyH">
+<div class="label">H
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyJ">
+<div class="label">J
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyK">
+<div class="label">K
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyL">
+<div class="label">L
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Semicolon">
+<div class="label">:<br/>;
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Quote">
+<div class="label">`<br/>'
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-3 right small" data-keypad-code="Enter" style="width: 116px">
+<div class="label">Enter<br/>↵
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-3 left small" data-keypad-allow-autohold="" data-keypad-code="ShiftLeft">
+<div class="label"><b>•</b><br/>Shift
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyZ">
+<div class="label">Z
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyX">
+<div class="label">X
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyC">
+<div class="label">C
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyV">
+<div class="label">V
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyB">
+<div class="label">B
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyN">
+<div class="label">N
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key single" data-keypad-code="KeyM">
+<div class="label">M
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Comma">
+<div class="label">&lt;<br/>,
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Period">
+<div class="label">&gt;<br/>.
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Slash">
+<div class="label">?<br/>/
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="PageUp">
+<div class="label">PgUp
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="ArrowUp">
+<div class="label">↑
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key small" data-keypad-code="PageDown">
+<div class="label">PgDn
+                  </div>
+</div>
+</div>
+<div class="keypad-row">
+<div class="key wide-1 left small" data-keypad-allow-autohold="" data-keypad-code="ControlLeft">
+<div class="label"><b>•</b><br/>Ctrl
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-1 left small" data-keypad-allow-autohold="" data-keypad-code="MetaLeft">
+<div class="label"><b>•</b><br/>Win
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key wide-1 left small" data-keypad-allow-autohold="" data-keypad-code="AltLeft">
+<div class="label"><b>•</b><br/>Alt
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="Space" style="width: 190px">
+<div class="label">
+</div>
+</div>
+<div class="spacer"></div>
+<div class="key right small" data-keypad-allow-autohold="" data-keypad-code="AltRight">
+<div class="label"><b>•</b><br/>Alt
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key right small" data-keypad-allow-autohold="" data-keypad-code="MetaRight">
+<div class="label"><b>•</b><br/>Win
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key small" data-keypad-code="ContextMenu">
+<div class="label"><br/>Menu
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key right small" data-keypad-allow-autohold="" data-keypad-code="ShiftRight">
+<div class="label"><b>•</b><br/>Shift
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key right small" data-keypad-allow-autohold="" data-keypad-code="ControlRight">
+<div class="label"><b>•</b><br/>Ctrl
+                  </div>
+</div>
+<div class="spacer"></div>
+<div class="key" data-keypad-code="ArrowLeft">
+<div class="label">←
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="ArrowDown">
+<div class="label">↓
+                  </div>
+</div>
+<div class="spacer-fixed"></div>
+<div class="key" data-keypad-code="ArrowRight">
+<div class="label">→
+                  </div>
+</div>
+</div>
+</div>
+</div>
+<div class="keypad" id="keyboard-phone"><div class="kp-row kp-top"><div class="kp-pg" id="ui-kp-pg" title="More keys"><span class="kp-pg-name">Nav</span><span class="kp-pg-dots"><i></i><i></i><i></i><i></i></span></div><div class="kp-page on" data-name="Esc"><div class="key" data-keypad-code="Escape" style="flex-grow: 1"><div class="label">Esc</div></div><div class="key" data-keypad-code="Tab" style="flex-grow: 1"><div class="label">Tab</div></div><div class="key" data-keypad-code="Backquote" style="flex-grow: 1"><div class="label">`</div></div><div class="key" data-keypad-code="Minus" style="flex-grow: 1"><div class="label">-</div></div><div class="key" data-keypad-code="Equal" style="flex-grow: 1"><div class="label">=</div></div><div class="key" data-keypad-code="BracketLeft" style="flex-grow: 1"><div class="label">[</div></div><div class="key" data-keypad-code="BracketRight" style="flex-grow: 1"><div class="label">]</div></div><div class="key" data-keypad-code="Backslash" style="flex-grow: 1"><div class="label">\</div></div><div class="key" data-keypad-code="Quote" style="flex-grow: 1"><div class="label">'</div></div></div><div class="kp-page" data-name="Nav"><div class="key" data-keypad-code="Comma" style="flex-grow: 1"><div class="label">,</div></div><div class="key" data-keypad-code="Period" style="flex-grow: 1"><div class="label">.</div></div><div class="key" data-keypad-code="Slash" style="flex-grow: 1"><div class="label">/</div></div><div class="key" data-keypad-code="Insert" style="flex-grow: 1"><div class="label">Ins</div></div><div class="key" data-keypad-code="Delete" style="flex-grow: 1"><div class="label">Del</div></div><div class="key sm" data-keypad-code="Home" style="flex-grow: 1"><div class="label">Home</div></div><div class="key" data-keypad-code="End" style="flex-grow: 1"><div class="label">End</div></div><div class="key sm" data-keypad-code="PageUp" style="flex-grow: 1"><div class="label">PgUp</div></div><div class="key sm" data-keypad-code="PageDown" style="flex-grow: 1"><div class="label">PgDn</div></div></div><div class="kp-page" data-name="F1-9"><div class="key" data-keypad-code="F1" style="flex-grow: 1"><div class="label">F1</div></div><div class="key" data-keypad-code="F2" style="flex-grow: 1"><div class="label">F2</div></div><div class="key" data-keypad-code="F3" style="flex-grow: 1"><div class="label">F3</div></div><div class="key" data-keypad-code="F4" style="flex-grow: 1"><div class="label">F4</div></div><div class="key" data-keypad-code="F5" style="flex-grow: 1"><div class="label">F5</div></div><div class="key" data-keypad-code="F6" style="flex-grow: 1"><div class="label">F6</div></div><div class="key" data-keypad-code="F7" style="flex-grow: 1"><div class="label">F7</div></div><div class="key" data-keypad-code="F8" style="flex-grow: 1"><div class="label">F8</div></div><div class="key" data-keypad-code="F9" style="flex-grow: 1"><div class="label">F9</div></div></div><div class="kp-page" data-name="F10+"><div class="key" data-keypad-code="F10" style="flex-grow: 1"><div class="label">F10</div></div><div class="key" data-keypad-code="F11" style="flex-grow: 1"><div class="label">F11</div></div><div class="key" data-keypad-code="F12" style="flex-grow: 1"><div class="label">F12</div></div><div class="key sm" data-keypad-code="PrintScreen" style="flex-grow: 1"><div class="label">PrtSc</div></div><div class="key sm" data-keypad-code="CapsLock" style="flex-grow: 1"><div class="label"><img class="inline-lamp-small hid-keyboard-caps-led led-gray" src="../../share/svg/led-square.svg">Caps</div></div><div class="key sm" data-keypad-code="Pause" style="flex-grow: 1"><div class="label">Pause</div></div><div class="key sm" data-keypad-code="ScrollLock" style="flex-grow: 1"><div class="label">ScrLk</div></div><div class="key sm" data-keypad-code="ContextMenu" style="flex-grow: 1"><div class="label">Menu</div></div><div class="key sm" data-keypad-code="NumLock" style="flex-grow: 1"><div class="label">NumLk</div></div></div></div><div class="kp-row "><div class="key" data-keypad-code="Digit1" style="flex-grow: 1"><div class="label">1</div></div><div class="key" data-keypad-code="Digit2" style="flex-grow: 1"><div class="label">2</div></div><div class="key" data-keypad-code="Digit3" style="flex-grow: 1"><div class="label">3</div></div><div class="key" data-keypad-code="Digit4" style="flex-grow: 1"><div class="label">4</div></div><div class="key" data-keypad-code="Digit5" style="flex-grow: 1"><div class="label">5</div></div><div class="key" data-keypad-code="Digit6" style="flex-grow: 1"><div class="label">6</div></div><div class="key" data-keypad-code="Digit7" style="flex-grow: 1"><div class="label">7</div></div><div class="key" data-keypad-code="Digit8" style="flex-grow: 1"><div class="label">8</div></div><div class="key" data-keypad-code="Digit9" style="flex-grow: 1"><div class="label">9</div></div><div class="key" data-keypad-code="Digit0" style="flex-grow: 1"><div class="label">0</div></div></div><div class="kp-row "><div class="key" data-keypad-code="KeyQ" style="flex-grow: 1"><div class="label">Q</div></div><div class="key" data-keypad-code="KeyW" style="flex-grow: 1"><div class="label">W</div></div><div class="key" data-keypad-code="KeyE" style="flex-grow: 1"><div class="label">E</div></div><div class="key" data-keypad-code="KeyR" style="flex-grow: 1"><div class="label">R</div></div><div class="key" data-keypad-code="KeyT" style="flex-grow: 1"><div class="label">T</div></div><div class="key" data-keypad-code="KeyY" style="flex-grow: 1"><div class="label">Y</div></div><div class="key" data-keypad-code="KeyU" style="flex-grow: 1"><div class="label">U</div></div><div class="key" data-keypad-code="KeyI" style="flex-grow: 1"><div class="label">I</div></div><div class="key" data-keypad-code="KeyO" style="flex-grow: 1"><div class="label">O</div></div><div class="key" data-keypad-code="KeyP" style="flex-grow: 1"><div class="label">P</div></div></div><div class="kp-row "><div class="key" data-keypad-code="KeyA" style="flex-grow: 1"><div class="label">A</div></div><div class="key" data-keypad-code="KeyS" style="flex-grow: 1"><div class="label">S</div></div><div class="key" data-keypad-code="KeyD" style="flex-grow: 1"><div class="label">D</div></div><div class="key" data-keypad-code="KeyF" style="flex-grow: 1"><div class="label">F</div></div><div class="key" data-keypad-code="KeyG" style="flex-grow: 1"><div class="label">G</div></div><div class="key" data-keypad-code="KeyH" style="flex-grow: 1"><div class="label">H</div></div><div class="key" data-keypad-code="KeyJ" style="flex-grow: 1"><div class="label">J</div></div><div class="key" data-keypad-code="KeyK" style="flex-grow: 1"><div class="label">K</div></div><div class="key" data-keypad-code="KeyL" style="flex-grow: 1"><div class="label">L</div></div><div class="key" data-keypad-code="Semicolon" style="flex-grow: 1"><div class="label">;</div></div></div><div class="kp-row "><div class="key mod" data-keypad-code="ShiftLeft" data-keypad-allow-autohold style="flex-grow: 1.5"><div class="label">Shift</div></div><div class="key" data-keypad-code="KeyZ" style="flex-grow: 1"><div class="label">Z</div></div><div class="key" data-keypad-code="KeyX" style="flex-grow: 1"><div class="label">X</div></div><div class="key" data-keypad-code="KeyC" style="flex-grow: 1"><div class="label">C</div></div><div class="key" data-keypad-code="KeyV" style="flex-grow: 1"><div class="label">V</div></div><div class="key" data-keypad-code="KeyB" style="flex-grow: 1"><div class="label">B</div></div><div class="key" data-keypad-code="KeyN" style="flex-grow: 1"><div class="label">N</div></div><div class="key" data-keypad-code="KeyM" style="flex-grow: 1"><div class="label">M</div></div><div class="key" data-keypad-code="Backspace" style="flex-grow: 1.5"><div class="label">&#9003;</div></div></div><div class="kp-row "><div class="key mod" data-keypad-code="ControlLeft" data-keypad-allow-autohold style="flex-grow: 1.25"><div class="label">Ctrl</div></div><div class="key mod" data-keypad-code="MetaLeft" data-keypad-allow-autohold style="flex-grow: 1.1"><div class="label">Win</div></div><div class="key mod" data-keypad-code="AltLeft" data-keypad-allow-autohold style="flex-grow: 1.1"><div class="label">Alt</div></div><div class="key" data-keypad-code="Space" style="flex-grow: 2.4"><div class="label"></div></div><div class="key" data-keypad-code="ArrowLeft" style="flex-grow: 1"><div class="label">&larr;</div></div><div class="key" data-keypad-code="ArrowUp" style="flex-grow: 1"><div class="label">&uarr;</div></div><div class="key" data-keypad-code="ArrowDown" style="flex-grow: 1"><div class="label">&darr;</div></div><div class="key" data-keypad-code="ArrowRight" style="flex-grow: 1"><div class="label">&rarr;</div></div><div class="key" data-keypad-code="Enter" style="flex-grow: 1.4"><div class="label">&#8629;</div></div></div><div class="kp-hint">Blue key flips the top row. Hold Shift, Ctrl, Alt or Win to latch it.</div></div></div>
+    <div class="hidden window window-elegant" data-wm-window-always-on-screen="" data-wm-window-always-on-top="" data-wm-window-save-position="" data-wm-window-show-centered="" id="mouse-window">
+<div class="window-header">
+<div class="window-grab">Mouse</div>
+<div class="window-buttons">
+<button class="hidden" data-wm-navbar-show="" data-wm-on-full-tab="" id="mouse-window-navbar-button"></button>
+<button data-wm-window-show="keyboard-window" id="mouse-window-keyboard-button"><img class="led-gray" src="../../share/svg/led-hid-keyboard.svg"/></button>
+<button data-wm-window-close=""></button>
+</div>
+</div>
+<div align="center" class="keypad" id="mouse-buttons">
+<div class="keypad-block">
+<div class="keypad-row">
+<div class="key wide-1 left rounded-left" data-keypad-allow-autohold="" data-keypad-code="left">
+<div class="label"><b>•</b><br/>Left</div>
+</div>
+<div class="key wide-1 rounded-none" data-keypad-allow-autohold="" data-keypad-code="middle">
+<div class="label"><b>•</b><br/>Mid</div>
+</div>
+<div class="key wide-1 right rounded-right" data-keypad-allow-autohold="" data-keypad-code="right">
+<div class="label"><b>•</b><br/>Right</div>
+</div>
+</div>
+<div class="keypad-row" style="display: none;">
+<div class="key small rounded-left" data-keypad-allow-autohold="" data-keypad-code="up">
+<div class="label"><b>•</b><br/>Up</div>
+</div>
+<div class="key small rounded-right" data-keypad-allow-autohold="" data-keypad-code="down">
+<div class="label"><b>•</b><br/>Down</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+    <div class="hidden window" data-wm-window-show-centered="" id="about-window">
+<div class="window-header">
+<div class="window-grab">About</div>
+<div class="window-buttons">
+<button data-wm-window-set-original=""></button>
+<button data-wm-window-close=""></button>
+</div>
+</div>
+<div id="about">
+<table>
+<tr>
+<td class="logo"><a href="https://pikvm.org" target="_blank"><img alt="PiKVM" class="svg-gray" height="40" src="../../share/svg/logo.svg"/></a></td>
+<td>
+<table>
+<tr>
+<td class="title" colspan="2">The Open Source KVM over IP</td>
+</tr>
+<tr>
+<td class="copyright" colspan="2">Copyright © 2018-2024 <a href="mailto:mdevaev@gmail.com" target="_blank">Maxim Devaev</a></td>
+</tr>
+</table>
+</td>
+</tr>
+</table><br/>
+<div class="tabs-box">
+<input checked="" id="about-tab-version-button" name="about-tab-button" type="radio"/>
+<label for="about-tab-version-button">Version</label>
+<div class="tab">
+<div class="code" id="about-version"><span class="code-comment">No data</span>
+</div>
+</div>
+<input id="about-tab-hardware-button" name="about-tab-button" type="radio"/>
+<label for="about-tab-hardware-button">Hardware</label>
+<div class="tab">
+<div class="code" id="about-hardware"><span class="code-comment">No data</span>
+</div>
+</div>
+<input id="about-tab-meta-button" name="about-tab-button" type="radio"/>
+<label for="about-tab-meta-button">Meta</label>
+<div class="tab">
+<div class="code" id="about-meta">
+<div><span class="code-comment">
+                      // You can get this JSON using handle
+                      <a href="../api/info?legacy=0&amp;fields=meta" target="_blank">/api/info?legacy=0&amp;fields=meta</a><br/>
+                      // In the standard configuration this data<br/>
+                      // is specified in the file /etc/kvmd/meta.yaml</span><br/>
+<pre id="kvmd-meta-json">No data</pre>
+</div>
+</div>
+</div>
+<input id="about-tab-thanks-button" name="about-tab-button" type="radio"/>
+<label for="about-tab-thanks-button">Thanks</label>
+<div class="tab">
+<div class="code" id="about-thanks"><span class="code-comment">// These kind people donated money to the PiKVM project<br/>
+                    // and supported the work on it. We are very grateful<br/>
+                    // for their help, and memorializing their names<br/>
+                    // is the least we can do in gratitude.<br/>
+                    // If you also want to support this project,<br/>
+                    // you can donate on <a href="https://www.patreon.com/pikvm" target="_blank">Patreon</a>
+                    or <a href="https://ko-fi.com/pikvm" target="_blank">Ko-Fi</a>.</span>
+<ul>
+<li>A. Isenring</li>
+<li>Aaron Graubert</li>
+<li>Aaron Heise</li>
+<li>Aaron Stein</li>
+<li>Abdulla Hasan Alhaddad</li>
+<li>Accalia</li>
+<li>Adam Goodbar</li>
+<li>Adam S</li>
+<li>Adam Stuart</li>
+<li>AdamBomb</li>
+<li>Ade Adeoti</li>
+<li>adipisicing</li>
+<li>Adrian Basham</li>
+<li>Adrian Popescu</li>
+<li>Ahmed Syed</li>
+<li>ajorpheus</li>
+<li>Alberto Bassi</li>
+<li>alejandro</li>
+<li>Alejandro Madurga Ainoza</li>
+<li>Aleksei Brusianskii</li>
+<li>Alessio Curri</li>
+<li>Alex T</li>
+<li>Alex Z</li>
+<li>Alexander Karmanov</li>
+<li>Alexander Lahuerta</li>
+<li>Alexander Martin</li>
+<li>Alexander Pankov</li>
+<li>Alexandre Jablonski</li>
+<li>Alexey Kamenskiy</li>
+<li>alm0241</li>
+<li>Alok Anand</li>
+<li>Alucard</li>
+<li>Ananthaneshan Elampoornan</li>
+<li>Andreas Grundler</li>
+<li>Andreas Marufke</li>
+<li>Andreas Schmid</li>
+<li>Andrew Brant</li>
+<li>Andrew Melton</li>
+<li>Andrew Moir</li>
+<li>Andrew Reusch</li>
+<li>Andrew Ruan</li>
+<li>Andrzej V</li>
+<li>Andy</li>
+<li>Andy Keys</li>
+<li>Anish Patel</li>
+<li>Anix</li>
+<li>Anonymous</li>
+<li>Anthony Junk</li>
+<li>Anton Kovalenko</li>
+<li>Armen</li>
+<li>Aron Green</li>
+<li>Aron Perelman</li>
+<li>Artem Simonov</li>
+<li>Arthur Mayer</li>
+<li>Arthur Woimbée</li>
+<li>Ashlesh Chaudhari</li>
+<li>Asim Shakour</li>
+<li>Augusto Becciu</li>
+<li>AVS Computer</li>
+<li>awkspace</li>
+<li>Badal Patel</li>
+<li>baddog</li>
+<li>Bao Tin Hoang</li>
+<li>Bartosz Baranowski</li>
+<li>Bean Co.</li>
+<li>Bela Bargel</li>
+<li>Belf Igor</li>
+<li>Ben Gordon</li>
+<li>Ben Scott</li>
+<li>Benedikt Heine</li>
+<li>Benedikt Meier</li>
+<li>Benjamin Frewert</li>
+<li>Benjamin Melancon</li>
+<li>Benjamin Schwartz</li>
+<li>Benjamin Stegmann</li>
+<li>Benni Stauder</li>
+<li>Bernhard Fitzke</li>
+<li>Beu</li>
+<li>bikmaek</li>
+<li>bitjoe</li>
+<li>Bits and Bytes Computers LLC</li>
+<li>Bjoern Petsch</li>
+<li>Blair Hasler</li>
+<li>Blindside</li>
+<li>Blue Frog LLC</li>
+<li>Bojan Vlasonjic</li>
+<li>Bootstrapper - Programmierung erklärt</li>
+<li>Bora Bilgin</li>
+<li>Bosco</li>
+<li>Bradford King</li>
+<li>Brainspore Networks</li>
+<li>Branden Shaulis</li>
+<li>Brandon Daniels</li>
+<li>Brian</li>
+<li>Brian Grohe</li>
+<li>Brian Moses</li>
+<li>Brian T Mulcahy</li>
+<li>Brian Vecchiarelli</li>
+<li>Brian White</li>
+<li>brodonalds</li>
+<li>Bruno Gomes</li>
+<li>Bryan Adams</li>
+<li>Bryan Henry</li>
+<li>Bryan Montgomery</li>
+<li>Buzzer</li>
+<li>C P ELSE</li>
+<li>Calanish</li>
+<li>Cameron Hatcher</li>
+<li>Cameron Tacklind</li>
+<li>Carl Mercier</li>
+<li>Carl-Fredrik Johansson</li>
+<li>Carlos Eduardo Porter Herrera</li>
+<li>Carlos Garcia</li>
+<li>Carlos Manuel Torres</li>
+<li>cbad536</li>
+<li>Charles Ricketts</li>
+<li>CHINATERA LIMITED</li>
+<li>Chris Blackmon</li>
+<li>Chris Burton</li>
+<li>Chris Campbell</li>
+<li>Chris Jackson</li>
+<li>Chris Lewis</li>
+<li>Chris Rizio</li>
+<li>Christi King</li>
+<li>Christian Schlögl</li>
+<li>Christian Svensson</li>
+<li>Christof Maluck</li>
+<li>Christoffer Lund</li>
+<li>Christoph Dette</li>
+<li>Christopher Bulla</li>
+<li>Christopher Gelatt</li>
+<li>Christopher Hearn</li>
+<li>Christopher Mandlbaur</li>
+<li>Christopher Mendoza</li>
+<li>Christopher Simms</li>
+<li>Chucktastic</li>
+<li>Cihan VURAL</li>
+<li>Claudius Bächle</li>
+<li>clauskj3r</li>
+<li>Clifford Coleman</li>
+<li>Clinton Lee Taylor</li>
+<li>Cole Imhoff</li>
+<li>Colin Goodman</li>
+<li>Corey Layton</li>
+<li>Corey Lista</li>
+<li>Craig Keenan</li>
+<li>Cristian Torres</li>
+<li>Crossfactor</li>
+<li>Cruzzer</li>
+<li>ctag</li>
+<li>Curt Sammer</li>
+<li>CyB0rgg</li>
+<li>César Nascimento</li>
+<li>Daegara</li>
+<li>DailyAneurism</li>
+<li>Damon Meledones</li>
+<li>Dan Berkowitz</li>
+<li>Dan Brakeley</li>
+<li>Daniel Bowder</li>
+<li>Daniel Cabrera</li>
+<li>Daniel Davila</li>
+<li>Danilo Saft</li>
+<li>Danne</li>
+<li>Dariusz Techmański</li>
+<li>David</li>
+<li>David Brausewetter</li>
+<li>David Davis</li>
+<li>David Godibadze</li>
+<li>David Howell</li>
+<li>David Irvine</li>
+<li>David Klinkman</li>
+<li>David Niemann</li>
+<li>David Shay</li>
+<li>David Ye</li>
+<li>David York</li>
+<li>DeMentor</li>
+<li>Denis</li>
+<li>Denis Andreev</li>
+<li>Denis Yatsenko</li>
+<li>Dennis Becker</li>
+<li>Dennis Joslin</li>
+<li>Dennis Lomet</li>
+<li>Derek Jarvis</li>
+<li>Derek Yap</li>
+<li>Desmond Whitt</li>
+<li>Didrik</li>
+<li>digitalbaconbits</li>
+<li>Dimitrij Jedich</li>
+<li>dixon wong</li>
+<li>dizztrukshin</li>
+<li>Dmitry Shilov</li>
+<li>DogeLabs</li>
+<li>Dominic Damoah</li>
+<li>Dominic Phoon</li>
+<li>Dominik Klonowski</li>
+<li>Donald Hays</li>
+<li>Edmon Abdul Nur</li>
+<li>Edward Wang</li>
+<li>Egan Ford</li>
+<li>Elani Ferri</li>
+<li>Elliot Woo</li>
+<li>Entt</li>
+<li>Eric Phenix</li>
+<li>Ethan Shold</li>
+<li>Eugene Sukhodolin</li>
+<li>ewook</li>
+<li>eye-catcher.com</li>
+<li>Fabian Druschke</li>
+<li>Fabiano Sidler</li>
+<li>Far Pin Solutions, LLC</li>
+<li>Felyx Gabryel</li>
+<li>Fergus McKay</li>
+<li>Finn Ebenritter</li>
+<li>floppy</li>
+<li>Florijn Terstal</li>
+<li>fo0bar</li>
+<li>Foad Yousef</li>
+<li>Foamy</li>
+<li>Foli Ayivoh</li>
+<li>Folkert Weistra</li>
+<li>Francisco Pavon</li>
+<li>Frank</li>
+<li>Frank Sander</li>
+<li>Frederick Czajka</li>
+<li>Fredrik Idréus</li>
+<li>Garrett Dangerfield</li>
+<li>Ge Men</li>
+<li>Geekworm</li>
+<li>Geijer</li>
+<li>Genkinger Andreas</li>
+<li>Geoffrey Wright</li>
+<li>George Becker</li>
+<li>Georgy Brodsky</li>
+<li>Gerald</li>
+<li>Gerardus Vernimmen</li>
+<li>Gernot Neuschröer</li>
+<li>Giovanni Fulco</li>
+<li>GK</li>
+<li>Glen Dragon</li>
+<li>Greg Winterstein</li>
+<li>Gregory Smith</li>
+<li>Gregory Treantos</li>
+<li>grewil</li>
+<li>Grey Cynic</li>
+<li>Guenter Honisch</li>
+<li>Guido Bernacchi</li>
+<li>Gustin Johnson</li>
+<li>György Tamás Vizi</li>
+<li>Haiberg GmbH</li>
+<li>Halil YILDIRIM</li>
+<li>Hassan Mohammed</li>
+<li>Haven Zheng</li>
+<li>Hector De La Torre</li>
+<li>Heibunny</li>
+<li>Heikki Tiittanen</li>
+<li>Helio Leonardo Pinheiro e Mota</li>
+<li>Henrik Ählström</li>
+<li>Henry Hood</li>
+<li>HimKo</li>
+<li>HouseFPV</li>
+<li>Howard Simons</li>
+<li>HyunohRyu</li>
+<li>Icculus</li>
+<li>iks</li>
+<li>INFO TRX INC</li>
+<li>Invader Monks</li>
+<li>Ioannis Karageorgos</li>
+<li>Isaac</li>
+<li>IT Lifesaver</li>
+<li>Ivan Ganev</li>
+<li>Ivan Josiah Lapis</li>
+<li>Ivan Shapovalov</li>
+<li>iwbjhbweriuhf</li>
+<li>J</li>
+<li>J L</li>
+<li>Jaanus</li>
+<li>Jackson Wyatt</li>
+<li>Jacob Bachmann</li>
+<li>Jacob Karaffa</li>
+<li>Jacob Morgan</li>
+<li>James Cadd</li>
+<li>James Cobb</li>
+<li>James Edwards</li>
+<li>James Kocher</li>
+<li>James Mayhugh</li>
+<li>James Noonan</li>
+<li>James Ye</li>
+<li>Jamie Murphy</li>
+<li>Jamie Scott</li>
+<li>Jan Niehusmann</li>
+<li>Jannick Oursin</li>
+<li>Jari Hiltunen</li>
+<li>Jason Crossley</li>
+<li>Jason Downey</li>
+<li>Jason Toland</li>
+<li>Jasper Backer</li>
+<li>Jay Davis</li>
+<li>Jay Isaacs</li>
+<li>Jazereel Goh</li>
+<li>Jean-Daniel Croteau</li>
+<li>Jean-Philippe Guilbault</li>
+<li>Jeff</li>
+<li>Jeff Bowman</li>
+<li>Jeff Urlwin</li>
+<li>JeffreyJ</li>
+<li>Jennifer Herting</li>
+<li>Jennifer Rowlett</li>
+<li>Jeremy Abel</li>
+<li>Jeremy Combs</li>
+<li>Jeremy Hines</li>
+<li>Jerremy Holland</li>
+<li>Jerry Nall</li>
+<li>Jerry Y. Chen</li>
+<li>Jim Bailey</li>
+<li>Jim Harbin</li>
+<li>Jimmy Burgett</li>
+<li>Jimmy Stanley</li>
+<li>Joachim Bruening</li>
+<li>Joe Hanson</li>
+<li>Joe Hinteregger</li>
+<li>Joe Ventura</li>
+<li>Joel Jacobs</li>
+<li>Johannes Heigermose</li>
+<li>John Andersen</li>
+<li>John Copeland</li>
+<li>John F Glenn</li>
+<li>John Holmes</li>
+<li>John Kelley</li>
+<li>John McGovern</li>
+<li>Johnny Henson</li>
+<li>Jon Ferguy</li>
+<li>Jon-Eric</li>
+<li>Jonas Fischer</li>
+<li>Jonathan Slenders</li>
+<li>Jonathan Vaughn</li>
+<li>Joni Ruuskanen</li>
+<li>Joost Backer</li>
+<li>Jordan Blake</li>
+<li>Jordi Pakey-Rodriguez</li>
+<li>Joris van Embden</li>
+<li>Josefine Starlene</li>
+<li>Joseph Swift</li>
+<li>Josh Nethery</li>
+<li>Josh Ricker</li>
+<li>Josh VanDeraa</li>
+<li>Joshua Futterer</li>
+<li>Jozef Riha</li>
+<li>Julian Forero</li>
+<li>Julian Schneider</li>
+<li>Julien Angelier</li>
+<li>Justin</li>
+<li>Justin Waters</li>
+<li>Jörgen Fredriksson</li>
+<li>Kai Hadler</li>
+<li>Kaleb Schaffner</li>
+<li>Kamil Chyba</li>
+<li>Kari Matti Korpi</li>
+<li>Karl Dunne</li>
+<li>Karl Moos</li>
+<li>Keith Muggleton</li>
+<li>Ken Lee</li>
+<li>Kenneth Younger III</li>
+<li>Kenny Hui</li>
+<li>KeonWoo PARK</li>
+<li>Kevin Bajohr</li>
+<li>Kevin Schwartz</li>
+<li>Kevin Sherwood</li>
+<li>Kiera Kujisawa</li>
+<li>Kiran Schuler</li>
+<li>Koloman</li>
+<li>Konrad Neitzel</li>
+<li>Krzysztof Żelaśkiewicz</li>
+<li>Lance Ward</li>
+<li>Larry Meaney</li>
+<li>Lars</li>
+<li>Lars Reinhardt</li>
+<li>Lee Wilkinson</li>
+<li>LeeNX</li>
+<li>Leon Siegl</li>
+<li>Leonard Feineis</li>
+<li>Lewis Wild</li>
+<li>Liran</li>
+<li>Liviu Dimitriu</li>
+<li>Lizardo Hernandez</li>
+<li>LoCascio</li>
+<li>Lordbob75</li>
+<li>Lothar Schweikle-Droll</li>
+<li>Louis Müller</li>
+<li>LSDTripp</li>
+<li>Luca Di Diomede</li>
+<li>Lucio De Carli</li>
+<li>luiscon14</li>
+<li>Luiz Bizzio</li>
+<li>Lukas Bischof</li>
+<li>Lukas Kammerer</li>
+<li>Lukas Söder</li>
+<li>Maksim Terehin</li>
+<li>Malcolm Cameron</li>
+<li>Manfred Radeschnig</li>
+<li>Mar. Balske</li>
+<li>Marc Khouri</li>
+<li>Marcin Wilk</li>
+<li>Marcio Zimbres</li>
+<li>Marco Rossi</li>
+<li>Marcos Wolf</li>
+<li>Marek Marczykowski-Górecki</li>
+<li>Marius</li>
+<li>Mark Dockery</li>
+<li>Mark Farrell</li>
+<li>Mark Fletcher</li>
+<li>Mark Gilbert</li>
+<li>Mark Knam</li>
+<li>Mark Robinson</li>
+<li>Markrosoft</li>
+<li>Markus Däschler</li>
+<li>Markus Halm</li>
+<li>Markus Schicker</li>
+<li>Markus Sobczack</li>
+<li>Marshall Bjerke</li>
+<li>Marten Hermans</li>
+<li>Martin Gasser</li>
+<li>Martin Hofbauer</li>
+<li>Martin Raine</li>
+<li>Martin Suelmann</li>
+<li>Martin Wilhelmi</li>
+<li>Marvin Honderboom</li>
+<li>Mateusz Grabowski</li>
+<li>Mathias Uhl</li>
+<li>Matt Kane</li>
+<li>Matthew Cameron</li>
+<li>Mauricio Allende</li>
+<li>Max Evans</li>
+<li>Mecky</li>
+<li>Mehmet Aydoğdu</li>
+<li>Michael Bartholomew</li>
+<li>Michael Bell</li>
+<li>Michael Bombe</li>
+<li>Michael Collins</li>
+<li>Michael Copeland</li>
+<li>Michael Gawert</li>
+<li>Michael Ho</li>
+<li>Michael Kovacs</li>
+<li>Michael Lynch</li>
+<li>Michael Pennington</li>
+<li>Michael Sage</li>
+<li>Michael Stella</li>
+<li>Michael Thalmann</li>
+<li>Michael Woodcock</li>
+<li>Michael Wu</li>
+<li>MichaelZ</li>
+<li>Michel Bissonnette</li>
+<li>Mikael Wikström</li>
+<li>mike gore</li>
+<li>Mike Mason</li>
+<li>Mikhael Mariano</li>
+<li>Milan Burda</li>
+<li>Milan Múčka</li>
+<li>Miles Davis</li>
+<li>Minh Tang</li>
+<li>Moez Tharani</li>
+<li>Morgan Helton</li>
+<li>Murad Khasawneh</li>
+<li>Myron Weber</li>
+<li>N Patel</li>
+<li>Nathaniel Griswold</li>
+<li>Nelson Lee</li>
+<li>nezu</li>
+<li>Nicholas Jeppson</li>
+<li>Nicholas Kopas</li>
+<li>Nicholas Walczak</li>
+<li>Nick Leffler</li>
+<li>Nick Roethemeier</li>
+<li>Nico Baumgartner</li>
+<li>Nicolai Kragh-Hansen</li>
+<li>Nicolas Christener</li>
+<li>Niek Hombrouckx</li>
+<li>Nigel Smith</li>
+<li>Nihal Fernando</li>
+<li>Nils Orbat</li>
+<li>Nis Wechselberg</li>
+<li>Nithin Philips</li>
+<li>Nod Swal</li>
+<li>Nolan Haynes</li>
+<li>Noxigen LLC</li>
+<li>nubbn</li>
+<li>nybble</li>
+<li>Oh Be</li>
+<li>Oliver Mesieh</li>
+<li>Oliver Schwarz</li>
+<li>Oliver Zimmer</li>
+<li>Omar El-Domeiri</li>
+<li>Omar Siam</li>
+<li>Oscar</li>
+<li>P_Dmitrij</li>
+<li>Patrick</li>
+<li>Patrick Fortin-Ducharme</li>
+<li>Patrick McDowell</li>
+<li>Patrick Smears</li>
+<li>Patrick Wagstrom</li>
+<li>Paul Bishop</li>
+<li>Paul De La Rosa</li>
+<li>Paul Pietkiewicz</li>
+<li>Paul Tan</li>
+<li>Pawel Trofimiuk</li>
+<li>Peder Madsen</li>
+<li>Peter</li>
+<li>Peter Drayton</li>
+<li>Peter Farrelly</li>
+<li>Peter Okelmann</li>
+<li>Peter Williams</li>
+<li>Petra Lohmann</li>
+<li>Petri Heiskanen</li>
+<li>Phil Wu</li>
+<li>Philip Edwards</li>
+<li>Philip Merricks</li>
+<li>Pierre Brassart</li>
+<li>Pierre Peine</li>
+<li>posicat</li>
+<li>pozitron03</li>
+<li>Przemysław Szypowicz</li>
+<li>Qteal</li>
+<li>Quattro Uno</li>
+<li>Quentin Peten</li>
+<li>Ralph Borchers</li>
+<li>Ranc1d</li>
+<li>Randall D Bilbrey</li>
+<li>RandomJerk</li>
+<li>Raphael Schitz</li>
+<li>Ref Chowdhury</li>
+<li>René Rathenau</li>
+<li>ReysDad</li>
+<li>Ricardo Marques</li>
+<li>Richard</li>
+<li>Richard Bernarts</li>
+<li>Richard Fancher</li>
+<li>Richard Freemantle</li>
+<li>Richard Korn</li>
+<li>Richard Michael</li>
+<li>Rico Cantrell</li>
+<li>Rob</li>
+<li>Rob Holden</li>
+<li>Rob Tongue</li>
+<li>Robert Klauco</li>
+<li>Robert Milkovits</li>
+<li>Robert Resch</li>
+<li>Robert Weemhoff</li>
+<li>Robin Gfatter</li>
+<li>Rodion DENISYUK</li>
+<li>Rohit Priyadarshi</li>
+<li>Rolfs 3D UG</li>
+<li>Ronald LeBaron</li>
+<li>Ronald Wells</li>
+<li>Ronny Haldorsen</li>
+<li>rotx</li>
+<li>Rufo Sanchez</li>
+<li>Russell Scott</li>
+<li>Ryan</li>
+<li>Ryan Peacock</li>
+<li>Ryan Stewart-Christie</li>
+<li>Sained Ltd.</li>
+<li>Samed Ozoglu</li>
+<li>Sameul Davies</li>
+<li>Samuel Cote</li>
+<li>Samuel Vetsch</li>
+<li>Samuel Walker</li>
+<li>Sarah Foster</li>
+<li>Sarten X</li>
+<li>Satish Alwani</li>
+<li>Scott</li>
+<li>Scott Gagon</li>
+<li>Scott Spicola</li>
+<li>Scott Tusing</li>
+<li>Scott Worthington</li>
+<li>Scuba</li>
+<li>Sean</li>
+<li>Sean Akers</li>
+<li>Sean c Rickard</li>
+<li>SEAT</li>
+<li>Sebastian</li>
+<li>Seonwoo Lee</li>
+<li>Sergey Lukjanov</li>
+<li>Seth Jennings</li>
+<li>Shafiq Mohammed</li>
+<li>Shane Selling</li>
+<li>Shawn Butts</li>
+<li>Sheran Gunasekera</li>
+<li>Shichun Chen</li>
+<li>Shin Guey Wong</li>
+<li>Simon Evans</li>
+<li>Simon Sundgaard</li>
+<li>Simplistic Realities</li>
+<li>Sirmo</li>
+<li>Snoof</li>
+<li>Snowy Maslov</li>
+<li>Solve Technology</li>
+<li>srepac</li>
+<li>Stefan Bautz</li>
+<li>Stefan Müller</li>
+<li>Stefan Stemmer</li>
+<li>Stefan Vaillant</li>
+<li>Stephan Schmidt</li>
+<li>Stephen</li>
+<li>Stephen Hocking</li>
+<li>Stephen McElroy</li>
+<li>Steve Jones</li>
+<li>Steve Kerr</li>
+<li>Steve Ovens</li>
+<li>Steve Stringham</li>
+<li>Steven Richter</li>
+<li>Stratagem Solutions Ltd</li>
+<li>sudo34</li>
+<li>SuperHiTech</li>
+<li>Sven Breckler</li>
+<li>Taha Anwar</li>
+<li>Tango_Echo_Alpha</li>
+<li>Tarlak Desaydrone</li>
+<li>TechBear</li>
+<li>techlobo</li>
+<li>Ted</li>
+<li>Tejun Heo</li>
+<li>TheSnowedOne</li>
+<li>TheTechGiant</li>
+<li>Thomas Charisoulis</li>
+<li>Thomas Gitlin</li>
+<li>Thomas Hagenmaier</li>
+<li>Thomas Hedberg Jensen</li>
+<li>Thomas Price</li>
+<li>Thomas Søfteland</li>
+<li>Tim Lenz</li>
+<li>Tim Wilkinson</li>
+<li>Timo Brinkmann</li>
+<li>Timothee Besset</li>
+<li>TitomusPrime</li>
+<li>Tobias Schafferhans</li>
+<li>Toby Pettit</li>
+<li>Tom Lawson</li>
+<li>Tom York</li>
+<li>Tomas Kuchta</li>
+<li>Tomáš hrubý</li>
+<li>Torsten Droste</li>
+<li>Torsten Knoll</li>
+<li>Tracy Fitch</li>
+<li>Tristan Schoening</li>
+<li>Truman Kilen</li>
+<li>turbochris</li>
+<li>tutanak</li>
+<li>Tyler</li>
+<li>Udo Schroeter</li>
+<li>Uli Fahrer</li>
+<li>Vasily Lazarev</li>
+<li>Venmo</li>
+<li>Vicente Salvador Cubedo</li>
+<li>Vidru Eduard</li>
+<li>Viktor Aschenbrenner</li>
+<li>Viktor Ekmark</li>
+<li>Vincent Chov</li>
+<li>Vincent Cojot</li>
+<li>Vlad Sterescu</li>
+<li>Vladislav Karbovskii</li>
+<li>Volker Gropp</li>
+<li>Walli</li>
+<li>Walter_Ego</li>
+<li>Will Froning</li>
+<li>Willi Mutschler</li>
+<li>William Hooper</li>
+<li>William Perrin</li>
+<li>William Stearns</li>
+<li>William Wenzel</li>
+<li>Woojin Son</li>
+<li>xMdb</li>
+<li>Yanko Kaneti</li>
+<li>Yaroslav Kulikovskikh</li>
+<li>Yethal</li>
+<li>Yevgeniy Kuksenko</li>
+<li>Yew Kay Yan</li>
+<li>Yigal Dar</li>
+<li>Yogi</li>
+<li>YURI LEE</li>
+<li>Yurii Ostapchuk</li>
+<li>Zeljko</li>
+<li>zgen</li>
+<li>Zhang Supeng</li>
+<li>Zhang Youfu</li>
+<li>Zoltan Magyari</li>
+<li>Zsombor Vari</li>
+<li>Ľubor Slušný</li>
+</ul>
+</div>
+</div>
+</div><br/>
+<p class="text credits"><a href="https://pikvm.org" target="_blank">PiKVM Project</a>  |  <a href="https://docs.pikvm.org" target="_blank">Documentation</a>  |  <a href="https://pikvm.org/support" target="_blank">Support</a></p>
+</div>
+</div>
+
+    <!-- Stock parts this layout doesn't show (PiKVM Switch support, metadata) -->
+    <div id="compat" style="display:none">
+      <ul id="compat-switch"><li class="right feature-disabled" id="switch-dropdown">
+<div class="menu-item menu-button" href="#" id="switch-menu-button"><img class="led-gray" id="switch-atx-power-led" src="../../share/svg/led-atx-power.svg"/><img class="led-gray" id="switch-atx-hdd-led" src="../../share/svg/led-atx-hdd.svg"/><span>Switch <i><sub id="switch-active-port"></sub></i></span>
+</div>
+<div class="hidden menu" id="switch-menu">
+<table style="border-spacing: 0px">
+<div class="text"><b><a href="https://docs.pikvm.org/switch" target="_blank">PiKVM Switch</a> is attached<br/></b><sub>Select a port or perform any available action like ATX click</sub></div>
+</table>
+<hr/>
+<div class="hidden" id="switch-message-update">
+<div class="text">
+<table>
+<tr>
+<td rowspan="2"><img class="sign" src="../../share/svg/info.svg"/></td>
+<td style="line-height:1.5"><b>Good news! Your switch is ready to get the firmware update</b></td>
+</tr>
+<tr>
+<td><sup style="line-height:1">Please <a href="https://docs.pikvm.org/switch/#firmware-updating" target="_blank">follow the instructions</a>
+                          when you decide to install it.</sup></td>
+</tr>
+</table>
+</div>
+<hr/>
+</div>
+<details>
+<summary>EDIDs collection</summary>
+<div class="spoiler">
+<table class="kv" style="width: 100%;">
+<tr>
+<td colspan="2" style="width: 40%;">
+<select id="switch-edid-selector" size="8" style="width: -webkit-fill-available; width: -moz-available;"></select>
+</td>
+<td rowspan="2" style="vertical-align: top">
+<table class="kv">
+<tr>
+<td>Manufacturer:</td>
+<td class="value" id="switch-edid-info-mfc-id"></td>
+</tr>
+<tr>
+<td>Product ID:</td>
+<td class="value" id="switch-edid-info-product-id"></td>
+</tr>
+<tr>
+<td>Serial:</td>
+<td class="value" id="switch-edid-info-serial"></td>
+</tr>
+<tr>
+<td>Monitor name:</td>
+<td class="value" id="switch-edid-info-monitor-name"></td>
+</tr>
+<tr>
+<td>Extra serial:</td>
+<td class="value" id="switch-edid-info-monitor-serial"></td>
+</tr>
+<tr>
+<td>Audio enabled:</td>
+<td class="value" id="switch-edid-info-audio"></td>
+</tr>
+<tr>
+<td>Data:</td>
+<td>
+<button class="small" disabled="" id="switch-edid-copy-data-button">Copy</button>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td>
+<button class="small" id="switch-edid-add-button">Add new</button>
+</td>
+<td style="float: right">
+<button class="small" disabled="" id="switch-edid-remove-button">Remove</button>
+</td>
+</tr>
+</table>
+</div>
+</details>
+<details>
+<summary>Device color scheme</summary>
+<div class="spoiler">
+<table class="kv">
+<tr>
+<td style="white-space: nowrap">Selected port:</td>
+<td>
+<input id="switch-color-active-input" type="color"/>
+</td>
+<td>
+<input id="switch-color-active-brightness-slider" style="min-width: 150px" type="range"/>
+</td>
+<td>   </td>
+<td>
+<button class="small" id="switch-color-active-default-button" title="Reset default">↻</button>
+</td>
+</tr>
+<tr>
+<td style="white-space: nowrap">Inactive port:</td>
+<td>
+<input id="switch-color-inactive-input" type="color"/>
+</td>
+<td>
+<input id="switch-color-inactive-brightness-slider" style="min-width: 150px" type="range"/>
+</td>
+<td>   </td>
+<td>
+<button class="small" id="switch-color-inactive-default-button" title="Reset default">↻</button>
+</td>
+</tr>
+<tr>
+<td style="white-space: nowrap">Blinking beacon:</td>
+<td>
+<input id="switch-color-beacon-input" type="color"/>
+</td>
+<td>
+<input id="switch-color-beacon-brightness-slider" style="min-width: 150px" type="range"/>
+</td>
+<td>   </td>
+<td>
+<button class="small" id="switch-color-beacon-default-button" title="Reset default">↻</button>
+</td>
+</tr>
+<tr>
+<td>
+<hr/>
+</td>
+<td>
+<hr/>
+</td>
+<td>
+<hr/>
+</td>
+<td></td>
+<td>
+<hr/>
+</td>
+</tr>
+<tr>
+<td style="white-space: nowrap">Flashing downlink:</td>
+<td>
+<input id="switch-color-flashing-input" type="color"/>
+</td>
+<td>
+<input id="switch-color-flashing-brightness-slider" style="min-width: 150px" type="range"/>
+</td>
+<td>   </td>
+<td>
+<button class="small" id="switch-color-flashing-default-button" title="Reset default">↻</button>
+</td>
+</tr>
+<tr>
+<td style="white-space: nowrap">Bootloader mode:</td>
+<td>
+<input id="switch-color-bootloader-input" type="color"/>
+</td>
+<td>
+<input id="switch-color-bootloader-brightness-slider" style="min-width: 150px" type="range"/>
+</td>
+<td>   </td>
+<td>
+<button class="small" id="switch-color-bootloader-default-button" title="Reset default">↻</button>
+</td>
+</tr>
+</table>
+</div>
+</details>
+<details>
+<summary>Interface settings</summary>
+<div class="spoiler">
+<table class="kv">
+<tr>
+<td>Ask ATX click confirmation:</td>
+<td>
+<div class="switch-box">
+<input checked="" id="switch-atx-ask-switch" type="checkbox"/>
+<label for="switch-atx-ask-switch"><span class="switch-inner"></span><span class="switch"></span></label>
+</div>
+</td>
+</tr>
+<tr>
+<td>Confirm switching when the Drive is connected:</td>
+<td>
+<div class="switch-box">
+<input checked="" id="switch-msd-ask-switch" type="checkbox"/>
+<label for="switch-msd-ask-switch"><span class="switch-inner"></span><span class="switch"></span></label>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</details>
+<hr/>
+<table class="kv" id="switch-chain"></table>
+</div>
+</li></ul>
+      <pre id="kvmd-meta-tips-left"></pre><pre id="kvmd-meta-tips-right"></pre>
+      <span id="kvmd-info-platform"></span><span id="kvmd-version-kvmd"></span><span id="kvmd-version-streamer"></span>
+    </div>
+  </body>
+</html>

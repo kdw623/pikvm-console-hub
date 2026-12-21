@@ -1,0 +1,297 @@
+/* PiKVM Console Hub - all machines. Author: Kristopher Warnock. */
+"use strict";
+
+const V = new URL(import.meta.url).search; // The page's ?v=, so a CDN can't serve stale copies after an update
+const uiTheme = await import(new URL("./theme.js" + V, import.meta.url).href);
+const {ROOT, api, consoleUrl, describe} = await import(new URL("./hub.js" + V, import.meta.url).href);
+
+const $ = (id) => document.getElementById(id);
+const POLL = 5000;
+
+let cards = new Map(); // id -> {unit, el, live, ws, ...}
+let editing = null;    // id of the machine in the open dialog, null = a new one
+let asked = new URLSearchParams(location.search).get("signin");
+
+
+export function main() {
+	uiTheme.syncActive();
+	history.replaceState(null, "", location.pathname);
+	$("signout").addEventListener("click", signOut);
+	$("add").addEventListener("click", () => openEdit(null));
+	$("empty-add").addEventListener("click", () => openEdit(null));
+	$("edit-form").addEventListener("submit", save);
+	$("edit-remove").addEventListener("click", remove);
+	$("code-form").addEventListener("submit", sendCode);
+	for (let el of document.querySelectorAll("dialog [data-close]")) {
+		el.addEventListener("click", () => el.closest("dialog").close());
+	}
+	document.addEventListener("visibilitychange", function() {
+		if (document.hidden) {
+			cards.forEach(disconnect);
+		} else {
+			poll();
+		}
+	});
+	window.addEventListener("pagehide", () => cards.forEach(disconnect));
+	poll();
+	setInterval(poll, POLL);
+}
+
+
+/* ---------- Machines ------------------------------------------------------ */
+let polling = false;
+
+async function poll() {
+	if (document.hidden || polling) {
+		return;
+	}
+	polling = true;
+	try {
+		let state = await api("GET", "hub/state");
+		$("hub-status").classList.add("hidden");
+		$("hub-version").textContent = `Hub ${state.version}`;
+		show(state.units);
+	} catch (ex) {
+		if (ex.status === 401) {
+			location.href = `${ROOT}share/ui/login/`;
+			return;
+		}
+		$("hub-status").classList.remove("hidden");
+	} finally {
+		polling = false;
+	}
+}
+
+function show(units) {
+	let grid = $("grid");
+	for (let [id, card] of cards) {
+		if (!units.some((unit) => unit.id === id)) {
+			disconnect(card);
+			card.el.remove();
+			cards.delete(id);
+		}
+	}
+	units.forEach(function(unit, i) {
+		let card = cards.get(unit.id) || makeCard(unit);
+		card.unit = unit;
+		if (grid.children[i] !== card.el) {
+			grid.insertBefore(card.el, grid.children[i] || null);
+		}
+		if (unit.online && unit.signed_in) {
+			connect(card);
+			refreshShot(card);
+		} else {
+			disconnect(card);
+			card.img.removeAttribute("src");
+		}
+		paint(card);
+	});
+	$("empty").classList.toggle("hidden", units.length > 0);
+
+	if (asked && cards.has(asked)) { // A machine's console sent us here because it needs a login
+		openProblem(cards.get(asked).unit);
+	}
+	asked = null;
+}
+
+function makeCard(unit) {
+	let el = $("card").content.firstElementChild.cloneNode(true);
+	let card = {
+		unit: unit, el: el, live: {}, ws: null,
+		img: el.querySelector("img"),
+		text: el.querySelector(".shot-text"),
+		dot: el.querySelector(".dot"),
+		status: el.querySelector(".machine-status"),
+	};
+	for (let link of el.querySelectorAll(".shot, .machine-name")) {
+		link.href = consoleUrl(unit.id);
+		link.addEventListener("click", function(ev) {
+			if (card.unit.online && !card.unit.signed_in) {
+				ev.preventDefault();
+				openProblem(card.unit);
+			}
+		});
+	}
+	el.querySelector(".machine-terminal").href = consoleUrl(unit.id) + "#terminal";
+	el.querySelector(".machine-edit").addEventListener("click", () => openEdit(card.unit));
+	cards.set(unit.id, card);
+	return card;
+}
+
+function paint(card) {
+	let {unit, live} = card;
+	let [color, text] = describe(unit, live);
+	card.dot.className = `dot ${color}`;
+	card.status.textContent = text;
+	card.el.querySelector(".machine-name").textContent = unit.name;
+	card.el.querySelector(".shot").title = `Open ${unit.name}`;
+	card.el.querySelector(".machine-terminal").classList.toggle("hidden", !(unit.terminal && unit.signed_in && unit.online));
+	card.el.classList.toggle("off", unit.online === false);
+	if (!unit.online || !unit.signed_in) {
+		card.text.textContent = (unit.online && unit.problem === "code" ? "Enter a code to connect" : text);
+	} else if (live.video === false) {
+		card.text.textContent = "No signal";
+		card.img.removeAttribute("src");
+	} else {
+		card.text.textContent = "No preview";
+	}
+}
+
+/* Each PiKVM's own WebSocket, open only while this page is on screen. It brings the power and
+ * video state as they change, and while it's open the PiKVM keeps its video running, which is
+ * what makes previews possible for machines nobody is using. */
+function connect(card) {
+	if (card.ws) {
+		return;
+	}
+	let ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${ROOT}u/${card.unit.id}/api/ws?stream=1`);
+	let ping = null;
+	card.ws = ws;
+	ws.onopen = function() {
+		ping = setInterval(() => ws.send(new Uint8Array([0])), 5000);
+		setTimeout(() => refreshShot(card), 1500); // The video needs a moment to start
+	};
+	ws.onmessage = function(ev) {
+		if (typeof ev.data !== "string") {
+			return;
+		}
+		let {event_type: type, event} = JSON.parse(ev.data);
+		if (type === "atx") {
+			if (event.enabled !== undefined) {
+				card.atx = event.enabled;
+			}
+			if (event.leds) {
+				card.led = event.leds.power;
+			}
+			card.live.power = (card.atx ? card.led : undefined);
+			paint(card);
+		} else if (type === "streamer" && event.streamer !== undefined) {
+			let source = event.streamer && event.streamer.source;
+			card.live.video = (source ? source.online : undefined);
+			paint(card);
+		}
+	};
+	ws.onclose = function() {
+		clearInterval(ping);
+		if (card.ws === ws) {
+			card.ws = null; // The next poll opens a new one if the machine is still there
+			card.live = {};
+		}
+	};
+}
+
+function disconnect(card) {
+	if (card.ws) {
+		let ws = card.ws;
+		card.ws = null;
+		card.live = {};
+		ws.close();
+	}
+}
+
+function refreshShot(card) {
+	if (card.loading || !card.ws || card.live.video === false) {
+		return;
+	}
+	card.loading = true;
+	let probe = new Image();
+	probe.onload = function() {
+		card.loading = false;
+		if (card.ws && card.live.video !== false) {
+			card.img.src = probe.src;
+		}
+	};
+	probe.onerror = () => { card.loading = false; };
+	probe.src = `${ROOT}u/${card.unit.id}/api/streamer/snapshot?allow_offline=1&preview=1&preview_max_width=640&preview_quality=75&_=${Date.now()}`;
+}
+
+
+/* ---------- Dialogs ------------------------------------------------------- */
+function showError(id, text) {
+	$(id).textContent = text;
+	$(id).classList.toggle("hidden", !text);
+}
+
+function openProblem(unit) {
+	if (unit.problem === "code") {
+		editing = unit.id;
+		$("code-title").textContent = `Sign in to ${unit.name}`;
+		$("c-code").value = "";
+		showError("code-error", "");
+		$("code").showModal();
+		$("c-code").focus();
+	} else if (unit.problem === "password") {
+		openEdit(unit);
+		showError("edit-error", "This PiKVM no longer accepts the saved login. Enter its current password.");
+		$("f-passwd").focus();
+	}
+}
+
+function openEdit(unit) {
+	editing = (unit ? unit.id : null);
+	$("edit-title").textContent = (unit ? `Edit ${unit.name}` : "Add machine");
+	$("edit-save").textContent = (unit ? "Save" : "Add machine");
+	$("edit-remove").classList.toggle("hidden", !unit);
+	$("edit-remove").lastChild.textContent = "Remove";
+	$("f-url").value = (unit ? unit.url.replace(/^https:\/\//, "") : "");
+	$("f-name").value = (unit ? unit.name : "");
+	$("f-user").value = (unit ? unit.user : "admin");
+	$("f-passwd").value = "";
+	$("f-passwd").required = !unit;
+	$("f-passwd").placeholder = (unit ? "Unchanged" : "");
+	$("f-code").value = "";
+	showError("edit-error", "");
+	$("edit").showModal();
+	$(unit ? "f-name" : "f-url").focus();
+}
+
+async function submit(dialog, button, error, action) {
+	let label = button.textContent;
+	button.disabled = true;
+	button.textContent = "Checking";
+	showError(error, "");
+	try {
+		await action();
+		$(dialog).close();
+		poll();
+	} catch (ex) {
+		showError(error, ex.message);
+	} finally {
+		button.disabled = false;
+		button.textContent = label;
+	}
+}
+
+function save(ev) {
+	ev.preventDefault();
+	submit("edit", $("edit-save"), "edit-error", () => api("POST", "hub/units" + (editing ? `/${editing}` : ""), {
+		url: $("f-url").value, name: $("f-name").value, user: $("f-user").value, passwd: $("f-passwd").value, code: $("f-code").value,
+	}));
+}
+
+function sendCode(ev) {
+	ev.preventDefault();
+	submit("code", $("code-save"), "code-error", () => api("POST", `hub/units/${editing}/signin`, {code: $("c-code").value}));
+}
+
+async function remove() {
+	let label = $("edit-remove").lastChild;
+	if (label.textContent !== "Click again to remove") { // Two clicks instead of a second dialog
+		label.textContent = "Click again to remove";
+		return;
+	}
+	try {
+		await api("DELETE", `hub/units/${editing}`);
+		$("edit").close();
+		poll();
+	} catch (ex) {
+		showError("edit-error", ex.message);
+	}
+}
+
+async function signOut() {
+	try {
+		await api("POST", "auth/logout");
+	} catch { /* already signed out */ }
+	location.href = `${ROOT}share/ui/login/`;
+}

@@ -1,0 +1,66 @@
+/* PiKVM Console UI - home and sign-in pages. Author: Kristopher Warnock. */
+body.ui.page { overflow: auto; display: flex; flex-direction: column; min-height: 100%; }
+.page-bar { height: 64px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 28px; background: var(--topbar); border-bottom: 1px solid var(--border); }
+.page-bar .tb-logo img { height: 24px; }
+.ui .bar-link { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; color: var(--text); background: none; border: 0; border-radius: 8px; font-weight: 500; }
+.ui .bar-link:hover { background: var(--surface-2); text-decoration: none; }
+.page-foot { flex: none; display: flex; justify-content: center; gap: 48px; padding: 28px 16px 34px; }
+.page-foot a { color: var(--text-dim); display: inline-flex; align-items: center; gap: 6px; }
+.page-foot a:hover { color: var(--text); text-decoration: none; }
+
+/* Home */
+.home { flex: 1; width: min(1080px, 100% - 48px); margin: 0 auto; padding: 72px 0 24px; }
+.home-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+.home-head h1 { margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -0.02em; }
+.home-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 44px; align-items: start; }
+.shot { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--border-strong); }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot img:not([src]) { visibility: hidden; }
+.shot-empty { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: var(--text-faint); }
+.shot img[src] + .shot-empty { display: none; }
+.cards { display: flex; flex-direction: column; gap: 22px; }
+.card { display: block; padding: 26px 26px 28px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); transition: border-color 140ms ease, transform 140ms ease, background-color 140ms ease; }
+.card:hover { text-decoration: none; border-color: var(--accent-border); transform: translateY(-2px); }
+.card.primary { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+[data-theme="carbon"] .card.primary { background: var(--surface-2); border-color: var(--border-strong); }
+.card-title { display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 600; }
+.card-title span { flex: 1; }
+.card-title .ic:first-child { color: var(--accent-text); }
+.card-title .ic:last-child { color: var(--accent-text); }
+.card-text { color: var(--text-dim); margin-top: 18px; font-size: 15.5px; }
+.home-tips { margin-top: 52px; border-top: 1px solid var(--border); padding-top: 22px; }
+.home-tips summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; font-size: 16px; color: var(--text); }
+.home-tips summary::-webkit-details-marker { display: none; }
+.home-tips summary span { flex: 1; }
+.home-tips[open] summary .chev { transform: rotate(180deg); }
+.home-tips p { color: var(--text-dim); line-height: 1.7; max-width: 760px; }
+.home-tips pre { background: #000; color: var(--text-dim); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border); overflow-x: auto; font-size: 12.5px; user-select: text; }
+.classic { display: inline-block; margin-top: 28px; }
+
+/* Sign in */
+body.login-page { background:
+	radial-gradient(1200px 700px at -10% 30%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
+	radial-gradient(1000px 700px at 110% 80%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%),
+	var(--bg); }
+.login { flex: 1; width: min(450px, 100% - 40px); margin: 0 auto; padding: 96px 0 24px; display: flex; flex-direction: column; align-items: center; }
+.login-logo { height: 38px; filter: brightness(0) invert(1); }
+.login h1 { margin: 34px 0 6px; font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
+.login-host { min-height: 1.4em; margin-bottom: 30px; font-size: 16px; }
+.login form { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.login .f { display: flex; flex-direction: column; gap: 8px; color: var(--text); margin: 12px 0 4px; font-weight: 500; }
+.login .field { position: relative; display: flex; align-items: center; }
+.login .field > .ic { position: absolute; left: 16px; color: var(--text-dim); pointer-events: none; }
+.ui .login .field input { height: 56px; padding-left: 46px; font-weight: 400; font-size: 15px; }
+.ui .login .field .reveal { position: absolute; right: 8px; width: 40px; height: 40px; color: var(--text-dim); }
+.login .seg { margin-top: 4px; }
+.login .seg label { padding: 11px 10px; }
+.ui .login #login-button { height: 56px; margin-top: 30px; font-size: 16px; }
+.login-error { margin-top: 18px; padding: 10px 12px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); }
+
+@media (max-width: 760px) {
+	.home { padding-top: 32px; }
+	.home-head h1 { font-size: 30px; }
+	.home-grid { grid-template-columns: 1fr; gap: 24px; }
+	.page-foot { gap: 22px; flex-wrap: wrap; }
+	.login { padding-top: 48px; }
+}
