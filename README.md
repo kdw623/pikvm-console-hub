@@ -42,23 +42,19 @@ Then **Add machine**: the PiKVM's address, username and password, plus the curre
 In the Proxmox host's **Shell** (click the node, not the container), with your container's ID, such as 103:
 
 ```sh
-pct exec <CTID> -- /usr/local/bin/pikvm-hub update
+pct exec <CTID> -- pikvm-hub update
 ```
 
 Or from inside the container:
 
 ```sh
-pct enter <CTID>                       # from the Proxmox host, no password needed
-/usr/local/bin/pikvm-hub update        # get the latest release and install it
-/usr/local/bin/pikvm-hub version       # what's installed, and what's the latest
+pct enter <CTID>         # from the Proxmox host, no password needed
+pikvm-hub update         # get the latest release and install it
+pikvm-hub version        # what's installed, and what's the latest
 exit
 ```
 
-**`pikvm-hub: command not found`?** `pct enter` doesn't look in `/usr/local/bin`. Use the full path as above, or run this once in the container to make plain `pikvm-hub` work:
-
-```sh
-ln -s /usr/local/bin/pikvm-hub /usr/bin/pikvm-hub
-```
+**`pikvm-hub: command not found`?** Versions before 0.9.2 need the full path. Run `/usr/local/bin/pikvm-hub update` once, and the short command works from then on.
 
 **The container's Console asks for a login?** That's Debian's own login, not the hub's, and no password is set for it. Use `pct enter <CTID>` instead.
 
