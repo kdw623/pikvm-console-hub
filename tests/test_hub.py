@@ -17,6 +17,9 @@ import urllib.parse
 from pathlib import Path
 
 HUB = Path(__file__).resolve().parent.parent / "hub" / "pikvm-hub.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HUB.parent))
+import firewall  # noqa: E402
 failed = 0
 
 
@@ -72,7 +75,7 @@ class Hub:
             os.makedirs(os.path.join(folder, "ui-themes", name), exist_ok=True)
 
     def cli(self, *args, text=""):
-        return subprocess.run([sys.executable, str(HUB), "--data-dir", self.folder, *args], input=text, text=True, capture_output=True, check=False)
+        return subprocess.run([sys.executable, str(HUB), "--data-dir", self.folder, "--run-dir", self.folder, *args], input=text, text=True, capture_output=True, check=False)
 
     def start(self):
         self.proc = subprocess.Popen([sys.executable, str(HUB), "--data-dir", self.folder, "serve", "--socket", self.sock], stderr=subprocess.DEVNULL)
@@ -224,6 +227,96 @@ def run(hub, plain, twofa):
     codes = [hub.login("guess", client="6.6.6.6") for _ in range(10)]
     check("guessing gets blocked", codes[7] == 403 and codes[8] == 429 and hub.login("another password", client="6.6.6.6") == 429, codes)
     check("but not for others", hub.login("another password", client="2.2.2.2") == 200)
+
+    # The sign-in log
+    def signins():
+        return hub.call("GET", "/api/hub/signins")[1]
+
+    log = signins()["signins"]
+    newest = {line["addr"]: line for line in reversed(log)}
+    check("log: a good one", newest["2.2.2.2"]["result"] == "ok", log)
+    check("log: guesses are one line with a count", [(line["result"], line["count"]) for line in log if line["addr"] == "6.6.6.6"] == [("blocked", 3), ("password", 8)], log)
+    check("log: needs a login", hub.call("GET", "/api/hub/signins", cookie="")[0] == 401)
+    check("log: no passwords in it", "guess" not in json.dumps(log) and "another" not in json.dumps(log))
+    check("log: file is private", os.stat(os.path.join(hub.folder, "signins.json")).st_mode & 0o777 == 0o600)
+    chrome = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"}
+    hub.login("nope", client="3.3.3.3", **chrome)
+    check("log: which browser", signins()["signins"][0]["browser"] == "Chrome on Windows", signins()["signins"][0])
+    check("page hears about failures", hub.call("GET", "/api/hub/state")[1]["last_failure"] > time.time() - 5)
+    check("log on the command line", "WRONG PASSWORD x8" in hub.cli("signins").stdout, hub.cli("signins"))
+
+    # Behind a Cloudflare tunnel (192.168.1.40 is the machine with cloudflared)
+    def tunnel(visitor, passwd="another password", peer="192.168.1.40"):
+        return hub.login(passwd, client=peer, **{"CF-Connecting-IP": visitor, "CF-IPCountry": "US"})
+
+    codes = [tunnel(f"9.9.9.{i}", "guess") for i in range(9)]
+    check("nobody has signed in through it yet: one limit for the whole address", codes[8] == 429, codes)
+    check("... so a made-up header doesn't dodge the limit", all(line["addr"] == "192.168.1.40" for line in signins()["signins"][:2]))
+    hub.stop()  # Forgets the count
+    hub.start()
+    check("sign-in through the tunnel", tunnel("5.5.5.5") == 200)
+    line = signins()["signins"][0]
+    check("log: the real address and country", (line["addr"], line["country"], line["tunnel"]) == ("5.5.5.5", "US", True), line)
+    codes = [tunnel("9.9.9.9", "guess") for _ in range(9)]
+    check("a stranger in the tunnel gets blocked", codes[7:] == [403, 429], codes)
+    check("... and doesn't lock you out", tunnel("5.5.5.5") == 200)
+    codes = [tunnel(f"2001:db8:1:2::{i}", "guess") for i in range(9)]
+    check("one IPv6 network counts as one visitor", codes[7:] == [403, 429], codes)
+    codes = [tunnel(f"8.8.8.{i}", "guess", peer="192.168.1.66") for i in range(9)]
+    check("another local address can't make up visitors", codes[7:] == [403, 429], codes)
+    hub.stop()
+    hub.start()
+    codes = [tunnel("9.9.9.9", "guess") for _ in range(9)]
+    check("the tunnel is remembered after a restart", codes[8] == 429 and tunnel("5.5.5.5") == 200)
+    codes = [tunnel("not an address", "guess") for _ in range(9)]
+    check("a broken header counts for the tunnel itself", codes[8] == 429, codes)
+
+    # Two-factor: the one who has the password doesn't get fresh tries from every new address
+    config = json.loads(Path(hub.folder, "config.json").read_text())
+    config["auth"]["totp"] = "JBSWY3DPEHPK3PXP"
+    Path(hub.folder, "config.json").write_text(json.dumps(config))
+    hub.stop()
+    hub.start()
+    check("wrong password with 2FA on", tunnel("7.7.0.1", "guess000000") == 403 and signins()["signins"][0]["result"] == "password")
+    check("no code", tunnel("7.7.0.2") == 403 and signins()["signins"][0]["result"] == "code", signins()["signins"][0])
+    codes = [tunnel(f"7.7.1.{i}", "another passwordabcdef") for i in range(16)]
+    check("wrong codes from many addresses add up", codes[14:] == [403, 429], codes)
+
+    # Sign out everywhere
+    config["auth"].pop("totp")
+    Path(hub.folder, "config.json").write_text(json.dumps(config))
+    hub.stop()
+    hub.start()
+    hub.login("another password", client="2.2.2.2")
+    other = hub.cookie
+    hub.login("another password", client="2.2.2.3")
+    count = signins()["sessions"]
+    check("sessions are counted", count >= 2, count)
+    cut = os.path.join(hub.folder, "cut")
+    if os.path.exists(cut):
+        os.unlink(cut)
+    check("sign out everywhere needs the header", hub.call("POST", "/api/hub/signout-all", headers={"X-Hub": ""})[0] == 403)
+    check("sign out everywhere", hub.call("POST", "/api/hub/signout-all")[0] == 200)
+    time.sleep(0.2)
+    check("... everyone's out", [hub.call("GET", "/api/auth/check", cookie=cookie)[0] for cookie in (other, hub.cookie)] == [401, 401])
+    check("... and open connections get cut", os.path.exists(cut))
+    os.unlink(cut)
+    hub.cli("passwd", text="yet another one\n")
+    check("a new password cuts them too", os.path.exists(cut))
+
+    # Saved macros are shared by all machines
+    check("log in again", hub.login("yet another one") == 200)
+    macro = {"name": "Lock", "events": [{"event_type": "key", "event": {"key": "KeyA", "state": True}}]}
+    check("macro saved on one machine", themed("POST", "macros/save", macro, "gaming-pc")[0] == 200)
+    check("... shows on the others", [item["id"] for item in themed("GET", "macros", unit="other")[1]["macros"]] == ["lock"])
+    check("... not without a login", hub.call("GET", "/ui-themes/macros", cookie="", headers={"X-UI-Themes": "1"})[0] == 401
+          and hub.call("POST", "/ui-themes/macros/save", macro, cookie="", headers={"X-UI-Themes": "1"})[0] == 401)
+
+    # The firewall's bookkeeping. Its rules are tested in a network of their own: tests/test_firewall.py
+    state = os.path.join(hub.folder, "firewall.json")
+    check("firewall off: nothing is blocked", not firewall.blocks("192.168.1.20", 443, state))
+    firewall.save({"on": True, "machines": [{"name": "a", "addrs": ["192.168.1.20"], "port": 443}]}, state)
+    check("firewall on: knows what it lets through", [firewall.blocks(*where, state) for where in (("192.168.1.20", 443), ("192.168.1.20", 22), ("192.168.1.21", 443))] == [False, True, True])
 
 
 if __name__ == "__main__":

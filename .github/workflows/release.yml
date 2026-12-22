@@ -28,6 +28,7 @@ jobs:
       - name: Tests
         run: |
           python3 tests/test_hub.py
+          command -v nft >/dev/null || sudo apt-get install -y -qq nftables; sudo python3 tests/test_firewall.py
           shellcheck -S warning install.sh proxmox-lxc.sh
           python3 build.py
           git diff --exit-code
@@ -42,7 +43,7 @@ jobs:
           git -c tar.umask=0022 archive --format=tar --prefix=pikvm-console-hub/ HEAD \
             install.sh proxmox-lxc.sh VERSION LICENSE README.md hub share web console-ui \
             | gzip -9n > pikvm-console-hub.tar.gz
-          for f in install.sh proxmox-lxc.sh VERSION hub/pikvm-hub.py hub/nginx.conf share/hub-home.js web/ui/index.html console-ui/share/ui/console.js console-ui/web/ui/kvm/index.html; do
+          for f in install.sh proxmox-lxc.sh VERSION hub/pikvm-hub.py hub/firewall.py hub/nginx.conf share/hub-home.js web/ui/index.html console-ui/share/ui/console.js console-ui/web/ui/kvm/index.html; do
             tar tzf pikvm-console-hub.tar.gz | grep -qx "pikvm-console-hub/$f" || { echo "::error::$f is missing from the download"; exit 1; }
           done
           ls -l pikvm-console-hub.tar.gz

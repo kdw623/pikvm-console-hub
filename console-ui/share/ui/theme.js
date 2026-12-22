@@ -156,7 +156,7 @@ export async function api(method, path, body, contentType="application/json") {
 		data = await resp.json();
 	} catch { /* HTML error page: nginx without the extra, or a login redirect */ }
 	if (data === null || typeof data.ok !== "boolean") {
-		let err = new Error(resp.status === 413 ? "Theme file is too big (max 64 KB)" : "The theme service isn't installed or isn't running");
+		let err = new Error(resp.status === 413 ? "That's too big to save" : "The theme service isn't installed or isn't running");
 		err.status = (resp.status === 413 ? 413 : 0);
 		throw err;
 	}

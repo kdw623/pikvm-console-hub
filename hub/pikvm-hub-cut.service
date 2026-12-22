@@ -1,0 +1,14 @@
+# nginx checks the hub login when a connection opens, so a console that's already open would live on
+# after its session ended. The hub has no root rights, so it leaves a file and this restarts nginx.
+[Unit]
+Description=PiKVM Console Hub - cut open connections
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/bin/rm -f @RUN@/cut
+# TERM closes connections at once. The normal stop first waits for them to finish.
+ExecStart=-/bin/systemctl kill --signal=TERM nginx.service
+ExecStart=/bin/systemctl restart nginx.service
+# Not more often than nginx's own limit on restarts allows
+ExecStartPost=/bin/sleep 3

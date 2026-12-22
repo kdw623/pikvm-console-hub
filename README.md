@@ -6,7 +6,7 @@ All your [PiKVMs](https://pikvm.org) behind one address and one login, in the sa
 
 > **Unofficial.** This is a community project by Kristopher Warnock. It's not made or supported by the PiKVM team, so please don't send them bug reports about it. Open an issue here instead.
 
-> **New.** It installs on a real Proxmox host, and it was tested against kvmd 4.246 running on a PC with fake video, but not yet with real PiKVMs.
+> **New.** It runs on a real Proxmox host with real PiKVMs (v3, kvmd 4.246), at home and through a Cloudflare tunnel. Nobody independent has checked its security yet, so don't put it on the open internet: keep it at home, or behind something with its own login, like Cloudflare Access.
 
 ![All machines](docs/screenshots/machines.png)
 
@@ -19,6 +19,9 @@ All your [PiKVMs](https://pikvm.org) behind one address and one login, in the sa
 - **Machines page:** a live preview, power state and online status for every PiKVM.
 - **Machine switcher:** click the machine's name in the console's top bar to jump to another one.
 - **One login:** you sign in to the hub, and the hub signs in to the PiKVMs. Their passwords never reach the browser.
+- **Sign-in log:** the **Sign-ins** button shows who signed in and who tried, with a red dot when there's a new failed try. **Sign out everywhere** ends every session and cuts the consoles that are still open.
+- **Firewall (optional):** one command, and the hub can only reach your PiKVMs, not the rest of your network.
+- **Saved macros:** record once, play on any machine.
 - **Everything goes through the hub:** video, keyboard and mouse, power, drive uploads, the terminal and the classic interface.
 
 ## Install on Proxmox
@@ -60,6 +63,28 @@ exit
 
 Updates keep the hub's login, the machines and the themes, and you stay signed in. If the container can't reach GitHub, download the package yourself and run `pikvm-hub update <file>`.
 
+## Firewall
+
+The hub is a door to your PiKVMs. This makes sure it isn't a door to everything else, should someone ever break into it. In the container:
+
+```sh
+pikvm-hub firewall on                    # only what's listed below, also after a restart
+pikvm-hub firewall allow 192.168.1.20    # before you add another PiKVM
+pikvm-hub firewall status                # is it on, and what's allowed
+pikvm-hub firewall off
+```
+
+| | With the firewall on |
+|---|---|
+| Out, the hub | The PiKVMs on the hub (only their web port) and your DNS server |
+| Out, updates | The internet, only for root and apt |
+| In | The web page (ports 80 and 443) and ping. SSH is blocked in a container, `pct enter` still works |
+
+- The rules live inside the hub's container. Your Proxmox host and your other containers and VMs aren't touched, and Proxmox's own firewall can stay off.
+- The hub runs without root, so someone who breaks into it can't turn the firewall off. Someone who gets root in the container could.
+- It doesn't limit what the PiKVMs can do. Whoever gets into the hub still has the keyboards and screens of your machines, and the PiKVMs' terminal.
+- Updating the rules after removing a PiKVM: run `pikvm-hub firewall on` again.
+
 ## Other commands
 
 In the container (if one isn't found, see [Update](#update)):
@@ -67,6 +92,7 @@ In the container (if one isn't found, see [Update](#update)):
 ```sh
 pikvm-hub passwd         # change the hub's login (signs everyone out)
 pikvm-hub 2fa on         # ask for a 2FA code at the hub's login (or: off)
+pikvm-hub signins        # who signed in to the hub, and who tried
 pikvm-hub list           # machines on the hub
 pikvm-hub uninstall      # remove the hub (login, machines and themes stay on disk)
 journalctl -u pikvm-hub  # the log
@@ -74,7 +100,8 @@ journalctl -u pikvm-hub  # the log
 
 | What | Where |
 |---|---|
-| Login, machines, themes | `/var/lib/pikvm-hub/` |
+| Login, machines, sign-in log, themes, macros | `/var/lib/pikvm-hub/` |
+| What the firewall allows | `/etc/pikvm-hub/firewall.json` |
 | Certificate (replace both files to use your own) | `/etc/pikvm-hub/server.crt`, `server.key` |
 | Program and web pages | `/opt/pikvm-hub/` |
 | Web server config | `/etc/nginx/sites-available/pikvm-hub` |
@@ -84,15 +111,20 @@ journalctl -u pikvm-hub  # the log
 - **The hub is the key to every machine on it.** It stores the PiKVM passwords in a file only its own user can read, but not encrypted: whoever has root in the container, or a backup of it, has them. Use a strong hub password, and turn on 2FA if the hub can be reached from outside your network.
 - **PiKVMs with 2FA:** the hub can't make codes for them. A PiKVM forgets its sign-ins when it restarts, so the hub then asks you for a new code. The same happens when the container restarts, but not after a hub update. PiKVMs without 2FA are signed back in by themselves.
 - **While the machines page is open,** every PiKVM on it keeps its video running, because there's no preview otherwise. That stops when you leave the page or switch browser tabs.
-- **Themes are shared** by all machines on the hub. The Windows, Mac or Linux choice is kept per machine. Other settings, such as the stream mode, are kept in the browser and shared by all machines.
+- **Wrong passwords:** after 8 in 5 minutes, that address has to wait. Through a Cloudflare tunnel this counts per visitor, so a stranger can't lock you out. The hub learns which address is your tunnel when you sign in through it.
+- **Themes and saved macros are shared** by all machines on the hub. Macros hold every key you pressed, readable for anyone who's signed in, so don't record passwords. The Windows, Mac or Linux choice is kept per machine. Other settings, such as the stream mode, are kept in the browser and shared by all machines.
 - **"Sign out" signs you out of the hub.** The PiKVMs stay signed in to the hub.
-- **WebRTC video** is untested through the hub. Direct H.264 and MJPEG work.
+- **WebRTC video** works at home. It goes straight from the PiKVM to your browser instead of through the hub, so away from home, use Direct H.264 or MJPEG.
 - **Certificates:** the hub accepts whatever certificate a PiKVM shows, since PiKVMs make their own. Keep the hub and the PiKVMs on a network you trust.
 - **kvmd versions:** the hub's pages are built for kvmd 4.246. The console shows a notice if a PiKVM runs another version.
 
 ## Cloudflare Tunnel
 
-Point the tunnel at `https://<hub address>` and turn on **No TLS Verify** (the certificate is self-signed). One tunnel and one Access policy then cover every machine. This is untested so far.
+Point the tunnel at `https://<hub address>` and turn on **No TLS Verify** (the certificate is self-signed). One tunnel and one Access policy then cover every machine. Three things to know:
+
+- Put a Cloudflare Access login in front of it.
+- Use Direct H.264 or MJPEG. WebRTC doesn't go through the tunnel.
+- Cloudflare limits uploads (100 MB on the free plan), so upload big drive images at home, at the hub's own address.
 
 ## How it works
 
@@ -102,11 +134,11 @@ nginx serves the pages and passes `/u/<machine>/...` through to that PiKVM. Befo
 |---|---|
 | `proxmox-lxc.sh` | Makes the Proxmox container and installs the hub in it |
 | `install.sh` | Installer and uninstaller, run inside the container |
-| `hub/` | The hub service, its systemd unit and the nginx config |
+| `hub/` | The hub service, the firewall, their systemd units and the nginx config |
 | `src/`, `share/` | The machines page: template, script and styles |
 | `web/` | The built machines page and the few stock kvmd files it needs |
 | `console-ui/` | A copy of the [Console UI](https://github.com/kdw623/pikvm-console-ui). Change it there, not here |
-| `tests/` | Tests for the hub service |
+| `tests/` | Tests for the hub service and the firewall |
 
 ## Building and testing
 
@@ -114,6 +146,7 @@ nginx serves the pages and passes `/u/<machine>/...` through to that PiKVM. Befo
 python3 build.py                                    # rebuild web/ after changing src/ or share/
 python3 build.py ../pikvm-console-ui <kvmd web>     # take in a newer Console UI
 python3 tests/test_hub.py                           # any Linux with Python 3, no PiKVM needed
+sudo python3 tests/test_firewall.py                 # real connections in throwaway network namespaces
 ```
 
 `<kvmd web>` is a copy of `/usr/share/kvmd/web` from a PiKVM.

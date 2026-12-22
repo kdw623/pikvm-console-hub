@@ -13,7 +13,7 @@ LIB=/opt/pikvm-hub
 ETC=/etc/pikvm-hub
 DATA=/var/lib/pikvm-hub
 RUN=/run/pikvm-hub
-UNIT=/etc/systemd/system/pikvm-hub.service
+UNITS=/etc/systemd/system
 SITE=/etc/nginx/sites-available/pikvm-hub
 LINK=/etc/nginx/sites-enabled/pikvm-hub
 
@@ -23,7 +23,7 @@ die() { echo "install.sh: $*" >&2; exit 1; }
 command -v apt-get >/dev/null && command -v systemctl >/dev/null || die "this needs Debian or Ubuntu with systemd"
 
 install_hub() {
-	for f in VERSION web/ui/index.html share/hub-home.js hub/pikvm-hub.py hub/nginx.conf \
+	for f in VERSION web/ui/index.html share/hub-home.js hub/pikvm-hub.py hub/firewall.py hub/nginx.conf \
 		console-ui/web/ui/kvm/index.html console-ui/share/ui/hub.js console-ui/server/kvmd-ui-themes.py; do
 		[ -f "$PKG/$f" ] || die "package is incomplete (missing $f)"
 	done
@@ -32,7 +32,7 @@ install_hub() {
 	export DEBIAN_FRONTEND=noninteractive
 	export LC_ALL=C.UTF-8 # Proxmox hands its own language setting to a container that doesn't have it
 	apt-get update -qq
-	apt-get install -y -qq --no-install-recommends nginx python3 openssl qrencode ca-certificates >/dev/null
+	apt-get install -y -qq --no-install-recommends nginx python3 openssl qrencode ca-certificates nftables >/dev/null
 
 	id pikvm-hub >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --no-create-home --shell /usr/sbin/nologin pikvm-hub
 	install -d -m 0700 -o pikvm-hub -g www-data "$DATA"
@@ -46,7 +46,7 @@ install_hub() {
 	cp -r "$PKG/console-ui/web/share/ui/login" "$LIB.new/www/share/ui/login"
 	cp -r "$PKG/console-ui/web/ui" "$LIB.new/unit/ui"
 	ln -s ../../www/share/ui "$LIB.new/unit/share/ui"
-	cp "$PKG/VERSION" "$PKG/LICENSE" "$PKG/install.sh" "$PKG/hub/pikvm-hub.py" \
+	cp "$PKG/VERSION" "$PKG/LICENSE" "$PKG/install.sh" "$PKG/hub/pikvm-hub.py" "$PKG/hub/firewall.py" \
 		"$PKG/console-ui/server/kvmd-ui-themes.py" "$LIB.new/"
 	chmod -R u=rwX,go=rX "$LIB.new"
 	chmod 0755 "$LIB.new/pikvm-hub.py"
@@ -67,10 +67,16 @@ install_hub() {
 		chmod 0644 "$ETC/server.crt"
 	fi
 
-	sed -e "s|@LIB@|$LIB|g" -e "s|@DATA@|$DATA|g" -e "s|@RUN@|$RUN|g" "$PKG/hub/pikvm-hub.service" > "$UNIT"
+	local name
+	for name in pikvm-hub.service pikvm-hub-cut.path pikvm-hub-cut.service pikvm-hub-firewall.service; do
+		sed -e "s|@LIB@|$LIB|g" -e "s|@DATA@|$DATA|g" -e "s|@RUN@|$RUN|g" "$PKG/hub/$name" > "$UNITS/$name"
+	done
 	systemctl daemon-reload
-	systemctl enable -q pikvm-hub
-	systemctl restart pikvm-hub
+	systemctl enable -q pikvm-hub pikvm-hub-cut.path
+	systemctl restart pikvm-hub pikvm-hub-cut.path
+	# The firewall is optional (pikvm-hub firewall on). If it's on, this version's rules replace the old ones.
+	! systemctl is-enabled -q pikvm-hub-firewall 2>/dev/null || systemctl restart pikvm-hub-firewall \
+		|| echo "warning: the firewall's rules didn't load. Check: pikvm-hub firewall status"
 
 	# Test the new web server config before using it, and go back to the old one if it's bad
 	[ ! -f "$SITE" ] || cp "$SITE" "$SITE.old"
@@ -104,8 +110,10 @@ install_hub() {
 case "${1:-install}" in
 	install) install_hub ;;
 	uninstall)
-		systemctl disable -q --now pikvm-hub 2>/dev/null || true
-		rm -rf "$LIB" "$UNIT" "$SITE" "$LINK" /usr/local/bin/pikvm-hub /usr/bin/pikvm-hub
+		! systemctl is-enabled -q pikvm-hub-firewall 2>/dev/null || pikvm-hub firewall off
+		systemctl disable -q --now pikvm-hub pikvm-hub-cut.path 2>/dev/null || true
+		rm -rf "$LIB" "$UNITS"/pikvm-hub.service "$UNITS"/pikvm-hub-{cut.path,cut.service,firewall.service} \
+			"$SITE" "$LINK" "$ETC/firewall.json" /usr/local/bin/pikvm-hub /usr/bin/pikvm-hub
 		systemctl daemon-reload
 		systemctl reload-or-restart nginx 2>/dev/null || true
 		echo "Hub removed. Its login, machines and themes are still in $DATA, its certificate in $ETC."

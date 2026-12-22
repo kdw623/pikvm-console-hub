@@ -19,6 +19,9 @@ jobs:
           python-version: "3.11" # What Debian 12 has
       - name: Hub service
         run: python3 tests/test_hub.py
+      - name: Firewall rules, with real connections
+        run: |
+          command -v nft >/dev/null || sudo apt-get install -y -qq nftables; sudo python3 tests/test_firewall.py
       - name: Scripts
         run: shellcheck -S warning install.sh proxmox-lxc.sh
       - name: The built page is up to date

@@ -7,11 +7,11 @@
     <title>Machines | PiKVM Hub</title>
     <link rel="icon" type="image/png" sizes="32x32" href="../share/favicon-32x32.png">
     <script>try { var c = JSON.parse(localStorage.getItem("ui.themeCache") || "null"), d = document.documentElement; d.dataset.theme = (c && c.base) || localStorage.getItem("ui.theme") || "blue"; d.dataset.hostOs = localStorage.getItem("ui.hostOs") || "win"; if (c && c.css) { d.dataset.customTheme = c.id; var s = document.createElement("style"); s.id = "ui-theme-custom"; s.textContent = c.css; document.head.appendChild(s); } } catch (e) {}</script>
-    <link rel="stylesheet" href="../share/ui/ui.css?v=0.9.2-2373fbbb">
-    <link rel="stylesheet" href="../share/ui/pages.css?v=0.9.2-2373fbbb">
-    <link rel="stylesheet" href="../share/ui/hub.css?v=0.9.2-2373fbbb">
+    <link rel="stylesheet" href="../share/ui/ui.css?v=0.10.0-924d95c5">
+    <link rel="stylesheet" href="../share/ui/pages.css?v=0.10.0-924d95c5">
+    <link rel="stylesheet" href="../share/ui/hub.css?v=0.10.0-924d95c5">
     <script type="module">
-      import {main} from "../share/ui/hub-home.js?v=0.9.2-2373fbbb";
+      import {main} from "../share/ui/hub-home.js?v=0.10.0-924d95c5";
       main();
     </script>
     <script>try { var l = JSON.parse(localStorage.getItem("ui.layoutCache") || "null"); if (l && l.css) { document.documentElement.dataset.layoutTheme = l.id; var t = document.createElement("style"); t.id = "ui-theme-layout"; t.textContent = l.css; document.head.appendChild(t); } } catch (e) {}</script>
@@ -79,6 +79,7 @@
       <a class="tb-logo" href="./"><img src="../share/svg/logo.svg" alt="PiKVM"></a>
       <div class="tb-spacer"></div>
       <button class="bar-link" id="add"><svg class="ic"><use href="#i-plus"/></svg>Add machine</button>
+      <button class="bar-link" id="signins" title="Who signed in to the hub"><svg class="ic"><use href="#i-shield"/></svg><span class="bar-text">Sign-ins</span><i class="signins-dot hidden" id="signins-dot"></i></button>
       <div class="tb-sep"></div>
       <button class="bar-link" id="signout"><svg class="ic"><use href="#i-logout"/></svg>Sign out</button>
     </header>
@@ -132,6 +133,18 @@
           <button type="submit" class="primary" id="edit-save">Add machine</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="signins-box" class="hub-dialog" aria-labelledby="signins-title">
+      <div class="ptop"><h2 id="signins-title">Sign-ins</h2><button type="button" class="icon ghost" data-close title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="login-error hidden" id="signins-warn" role="alert"></div>
+      <div class="signins-list" id="signins-list" tabindex="0" aria-label="Sign-ins, newest first"></div>
+      <div class="login-error hidden" id="signins-error" role="alert"></div>
+      <div class="dialog-buttons">
+        <span class="muted small" id="signins-now"></span>
+        <div class="tb-spacer"></div>
+        <button type="button" class="ghost danger-link" id="signout-all"><svg class="ic sm"><use href="#i-logout"/></svg>Sign out everywhere</button>
+      </div>
     </dialog>
 
     <dialog id="code" class="hub-dialog small" aria-labelledby="code-title">

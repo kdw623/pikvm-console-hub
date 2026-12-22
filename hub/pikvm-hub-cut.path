@@ -1,0 +1,8 @@
+[Unit]
+Description=PiKVM Console Hub - cut open connections after "Sign out everywhere"
+
+[Path]
+PathExists=@RUN@/cut
+
+[Install]
+WantedBy=multi-user.target

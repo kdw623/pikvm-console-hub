@@ -22,6 +22,7 @@
       <a class="tb-logo" href="./"><img src="../share/svg/logo.svg" alt="PiKVM"></a>
       <div class="tb-spacer"></div>
       <button class="bar-link" id="add">{{ic plus}}Add machine</button>
+      <button class="bar-link" id="signins" title="Who signed in to the hub">{{ic shield}}<span class="bar-text">Sign-ins</span><i class="signins-dot hidden" id="signins-dot"></i></button>
       <div class="tb-sep"></div>
       <button class="bar-link" id="signout">{{ic logout}}Sign out</button>
     </header>
@@ -75,6 +76,18 @@
           <button type="submit" class="primary" id="edit-save">Add machine</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="signins-box" class="hub-dialog" aria-labelledby="signins-title">
+      <div class="ptop"><h2 id="signins-title">Sign-ins</h2><button type="button" class="icon ghost" data-close title="Close">{{ic x}}</button></div>
+      <div class="login-error hidden" id="signins-warn" role="alert"></div>
+      <div class="signins-list" id="signins-list" tabindex="0" aria-label="Sign-ins, newest first"></div>
+      <div class="login-error hidden" id="signins-error" role="alert"></div>
+      <div class="dialog-buttons">
+        <span class="muted small" id="signins-now"></span>
+        <div class="tb-spacer"></div>
+        <button type="button" class="ghost danger-link" id="signout-all">{{ic logout sm}}Sign out everywhere</button>
+      </div>
     </dialog>
 
     <dialog id="code" class="hub-dialog small" aria-labelledby="code-title">

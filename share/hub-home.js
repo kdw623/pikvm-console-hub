@@ -22,6 +22,8 @@ export function main() {
 	$("edit-form").addEventListener("submit", save);
 	$("edit-remove").addEventListener("click", remove);
 	$("code-form").addEventListener("submit", sendCode);
+	$("signins").addEventListener("click", openSignIns);
+	$("signout-all").addEventListener("click", signOutAll);
 	for (let el of document.querySelectorAll("dialog [data-close]")) {
 		el.addEventListener("click", () => el.closest("dialog").close());
 	}
@@ -51,6 +53,8 @@ async function poll() {
 		$("hub-status").classList.add("hidden");
 		$("hub-version").textContent = `Hub ${state.version}`;
 		show(state.units);
+		lastFailure = state.last_failure;
+		$("signins-dot").classList.toggle("hidden", !(lastFailure > seen()));
 	} catch (ex) {
 		if (ex.status === 401) {
 			location.href = `${ROOT}share/ui/login/`;
@@ -288,6 +292,101 @@ async function remove() {
 		showError("edit-error", ex.message);
 	}
 }
+
+/* ---------- Sign-ins ------------------------------------------------------ */
+const SEEN = "hub.signins.seen"; // When you last looked, so the dot only means something new
+const RESULTS = {
+	ok: ["ok", "Signed in"],
+	user: ["", "Wrong username"],
+	password: ["warn", "Wrong password"],
+	code: ["bad", "Right password, wrong code"],
+	blocked: ["warn", "Blocked, too many tries"],
+};
+let lastFailure = 0;
+
+function seen() {
+	try {
+		return Number(localStorage.getItem(SEEN)) || 0;
+	} catch {
+		return Infinity; // Private mode: no dot, rather than one that never goes away
+	}
+}
+
+function when(seconds) {
+	let date = new Date(seconds * 1000);
+	let time = date.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+	let days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86400000);
+	return (days === 0 ? time : (days === 1 ? "Yesterday" : date.toLocaleDateString([], {month: "short", day: "numeric"})) + `, ${time}`);
+}
+
+function span(cls, text) {
+	let el = document.createElement("span");
+	el.className = cls;
+	el.textContent = text;
+	return el;
+}
+
+async function openSignIns() {
+	showError("signins-error", "");
+	showError("signins-warn", "");
+	$("signout-all").lastChild.textContent = "Sign out everywhere";
+	$("signins-now").textContent = "";
+	$("signins-list").replaceChildren();
+	if (!$("signins-box").open) {
+		$("signins-box").showModal();
+	}
+	let result;
+	try {
+		result = await api("GET", "hub/signins");
+	} catch (ex) {
+		showError("signins-error", ex.message);
+		return;
+	}
+	$("signins-now").textContent = (result.sessions === 1 ? "1 browser is signed in" : `${result.sessions} browsers are signed in`);
+	let country = (typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([], {type: "region"}) : null);
+	$("signins-list").replaceChildren(...result.signins.map(function(line) {
+		let [color, text] = RESULTS[line.result] || ["", line.result];
+		let row = document.createElement("div");
+		row.className = "signin";
+		let dot = document.createElement("i");
+		dot.className = `dot ${color}`;
+		let main = document.createElement("div");
+		main.className = "signin-main";
+		main.append(span("signin-what", text + (line.count > 1 ? `, ${line.count} times` : "")),
+			span("signin-who", [line.browser, line.addr, (line.country && country ? country.of(line.country) : line.country), (line.tunnel ? "Cloudflare" : "")].filter(Boolean).join(" \u00b7 ")));
+		row.append(dot, main, span("signin-when", when(line.time)));
+		return row;
+	}));
+	if (!result.signins.length) {
+		$("signins-list").append(span("muted", "Nothing yet. Every sign-in from now on shows up here, and every failed try."));
+	}
+	let before = seen();
+	if (result.signins.some((line) => line.result === "code" && line.time > Math.max(before, Date.now() / 1000 - 7 * 86400))) {
+		showError("signins-warn", "Someone had the right password but the wrong code. If that wasn't you, change the hub's password: run pikvm-hub passwd in its container.");
+	}
+	try {
+		localStorage.setItem(SEEN, String(result.signins.reduce((max, line) => Math.max(max, line.time), before === Infinity ? 0 : before)));
+	} catch { /* private mode */ }
+	$("signins-dot").classList.add("hidden");
+}
+
+async function signOutAll() {
+	let label = $("signout-all").lastChild;
+	if (label.textContent !== "Click again to sign out") {
+		label.textContent = "Click again to sign out";
+		return;
+	}
+	try {
+		await api("POST", "hub/signout-all");
+	} catch (ex) {
+		showError("signins-error", ex.message);
+		return;
+	}
+	cards.forEach(disconnect);
+	label.textContent = "Signing out";
+	setTimeout(() => { location.href = `${ROOT}share/ui/login/`; }, 2500); // The web server restarts, to cut open connections
+}
+
 
 async function signOut() {
 	try {

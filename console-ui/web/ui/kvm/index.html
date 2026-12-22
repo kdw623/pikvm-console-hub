@@ -19,11 +19,11 @@
     <link rel="stylesheet" href="../../share/css/kvm/keyboard.css">
     <link rel="stylesheet" href="../../share/css/tabs.css">
     <link rel="stylesheet" href="../../share/css/kvm/about.css">
-    <link rel="stylesheet" href="../../share/ui/ui.css?v=0.8.0-93f4631f">
+    <link rel="stylesheet" href="../../share/ui/ui.css?v=0.9.0-bb89d5c8">
     <script type="module">
       import {setRootPrefix} from "../../share/js/vars.js";
       setRootPrefix("../../");
-      import {main} from "../../share/ui/console.js?v=0.8.0-93f4631f";
+      import {main} from "../../share/ui/console.js?v=0.9.0-bb89d5c8";
       main();
     </script>
     <script>try { var l = JSON.parse(localStorage.getItem("ui.layoutCache") || "null"); if (l && l.css) { document.documentElement.dataset.layoutTheme = l.id; var t = document.createElement("style"); t.id = "ui-theme-layout"; t.textContent = l.css; document.head.appendChild(t); } } catch (e) {}</script>
@@ -323,6 +323,9 @@
             <div class="pview active" data-view="main">
               <div class="phead"><h2>Macros</h2><button class="icon" data-collapse title="Hide panel"><svg class="ic"><use href="#i-panel-close"/></svg></button></div>
               <div class="muted">Record keyboard, mouse, power and GPIO actions, then replay them.</div>
+              <div class="section-label macro-label hidden" id="ui-macro-label">Saved macros</div>
+              <div class="macro-list hidden" id="ui-macro-list"></div>
+              <div class="section-label macro-label hidden" id="ui-macro-rec-label">Recorder</div>
               <div class="timer">
                 <div id="hid-recorder-time">00:00:00.0</div>
                 <div class="sub"><span id="hid-recorder-events-count">0</span> events, including delays</div>
@@ -332,6 +335,11 @@
                 <button id="hid-recorder-stop" disabled><svg class="ic"><use href="#i-stop"/></svg>Stop</button>
                 <button class="primary" id="hid-recorder-play" disabled><svg class="ic"><use href="#i-play"/></svg>Play</button>
               </div>
+              <form class="macro-save hidden" id="ui-macro-save" autocomplete="off">
+                <input type="text" id="ui-macro-name" maxlength="40" placeholder="Name this recording" aria-label="Macro name" autocapitalize="sentences">
+                <button type="submit" class="primary" id="ui-macro-save-button">Save</button>
+              </form>
+              <div class="small theme-error macro-error hidden" id="ui-macro-error" role="alert"></div>
               <div class="row"><span class="grow">Repeat until stopped</span><label class="tg"><input type="checkbox" id="hid-recorder-loop-switch" disabled><span></span></label></div>
               <div class="divider"></div>
               <button class="li" id="hid-recorder-upload" disabled><svg class="ic"><use href="#i-file-up"/></svg><span class="grow">Import script</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
@@ -339,7 +347,7 @@
               <button class="li danger" id="hid-recorder-clear" disabled><svg class="ic"><use href="#i-trash"/></svg><span class="grow">Clear recording</span></button>
               <input id="hid-recorder-new-script-file" type="file" style="display:none">
               <div class="divider"></div>
-              <div class="note"><svg class="ic sm"><use href="#i-info"/></svg><span>PiKVM does not save recordings. Export a script to keep it.</span></div>
+              <div class="note"><svg class="ic sm"><use href="#i-info"/></svg><span id="ui-macro-note">A recording is gone when you close this page, unless you export it.</span></div>
             </div>
           </div>
 
@@ -604,7 +612,7 @@
             </div>
             <div class="divider"></div>
             <div class="section-label">This interface</div>
-            <div class="row"><div class="grow"><div class="t">PiKVM Console UI <span id="ui-version">0.8.0</span></div><div class="d" id="ui-update-status" role="status"></div></div><button id="ui-update-check">Check now</button></div>
+            <div class="row"><div class="grow"><div class="t">PiKVM Console UI <span id="ui-version">0.9.0</span></div><div class="d" id="ui-update-status" role="status"></div></div><button id="ui-update-check">Check now</button></div>
             <div class="hidden" id="ui-update-box">
               <div class="t">Version <span id="ui-update-latest"></span> is available</div>
               <div class="muted small">In the terminal, run <b>su -</b> first, then this command. Your themes and settings are kept. <a target="_blank" rel="noopener" href="https://github.com/kdw623/pikvm-console-ui/releases/latest">What's new</a></div>

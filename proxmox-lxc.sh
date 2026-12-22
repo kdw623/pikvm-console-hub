@@ -160,6 +160,7 @@ pct exec "$CTID" -- sh -c '/usr/local/bin/pikvm-hub passwd --user "$1" < /root/.
 
 echo
 echo "Done. Open https://$(pct exec "$CTID" -- hostname -I | awk '{print $1}')/ and add your PiKVMs."
+echo "Then, so the hub can only reach those PiKVMs and not the rest of your network: pct exec $CTID -- pikvm-hub firewall on"
 echo "To update it later: pct exec $CTID -- pikvm-hub update"
 echo "To get inside the container: pct enter $CTID (its Console asks for a Debian login, which isn't the hub's and isn't set)"
 [ "$IP" != dhcp ] || echo "Give it a fixed address in your router's DHCP settings so the link keeps working."

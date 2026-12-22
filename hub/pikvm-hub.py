@@ -18,6 +18,8 @@ API (the browser uses these paths; changes need the header "X-Hub: 1"):
   POST   /api/auth/login, /api/auth/logout     same form and answers as kvmd's, so login.js works as is
   GET    /api/auth/check
   GET    /api/hub/state                        machines and their status (never passwords)
+  GET    /api/hub/signins                      who signed in to the hub, and who tried
+  POST   /api/hub/signout-all                  ends every session, and cuts the connections still open
   POST   /api/hub/units                        {"name", "url", "user", "passwd", "code"} add (tests the login first)
   POST   /api/hub/units/<id>                   change; an empty password keeps the saved one
   POST   /api/hub/units/<id>/signin            {"code"} new token for a PiKVM with 2FA
@@ -27,6 +29,8 @@ API (the browser uses these paths; changes need the header "X-Hub: 1"):
 Command line (as root in the container):
   pikvm-hub passwd            set the hub's username and password
   pikvm-hub 2fa on|off        two-factor code for the hub login
+  pikvm-hub signins           who signed in to the hub, and who tried
+  pikvm-hub firewall on|off|status|allow <address>    limit what this container can reach (see firewall.py)
   pikvm-hub list              machines the hub knows
   pikvm-hub update            get the latest release from GitHub and install it (keeps login, machines and themes)
   pikvm-hub version           installed and latest version
@@ -66,18 +70,19 @@ import urllib.request
 HERE = os.path.dirname(os.path.realpath(__file__))  # /usr/local/bin/pikvm-hub is a link
 
 
-def _load_themes():
-    """The PiKVM's own theme service is a script, not a package. The hub reuses it as it is."""
-    for path in (os.path.join(HERE, "kvmd-ui-themes.py"), os.path.join(HERE, "..", "console-ui", "server", "kvmd-ui-themes.py")):
+def _load(name, *paths):
+    for path in paths:
         if os.path.exists(path):
-            spec = importlib.util.spec_from_file_location("kvmd_ui_themes", path)
+            spec = importlib.util.spec_from_file_location(name, path)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
             return module
-    sys.exit("pikvm-hub: kvmd-ui-themes.py is missing")
+    sys.exit(f"pikvm-hub: {os.path.basename(paths[0])} is missing")
 
 
-themes = _load_themes()
+# The PiKVM's own theme service is a script, not a package. The hub reuses it as it is.
+themes = _load("kvmd_ui_themes", os.path.join(HERE, "kvmd-ui-themes.py"), os.path.join(HERE, "..", "console-ui", "server", "kvmd-ui-themes.py"))
+firewall = _load("firewall", os.path.join(HERE, "firewall.py"))
 log = themes.log
 
 REPO = "https://github.com/kdw623/pikvm-console-hub"
@@ -89,7 +94,10 @@ TOKEN_TRUST = 30        # re-check a token this often while a machine is in use
 RETRY_LOGIN = 60        # after a PiKVM refuses the saved password, wait this long before trying it again
 FOREVER = 400 * 86400   # browsers cap cookie lifetimes at 400 days
 MAX_FAILS = 8           # failed hub logins per address ...
+MAX_CODE_FAILS = 16     # ... and right password, wrong code, from all addresses together ...
 FAIL_WINDOW = 300       # ... in this many seconds
+KEEP_SIGNINS = 100      # lines kept in the sign-in log: this many successes and this many failures
+FORGET_TUNNEL = 30 * 86400
 HOST_RE = re.compile(r"^(?=.{1,253}$)[a-zA-Z0-9]([a-zA-Z0-9_-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9_-]*[a-zA-Z0-9])?)*$")
 
 
@@ -143,12 +151,13 @@ def totp_step(secret, code):
 
 # ===== Saved files ============================================================
 class Files:
-    """config.json (login, machines) and sessions.json, readable only by the hub's own user."""
+    """config.json (login, machines), sessions.json and signins.json, readable only by the hub's own user."""
 
     def __init__(self, data_dir):
         self.data_dir = data_dir
         self.config_path = os.path.join(data_dir, "config.json")
         self.sessions_path = os.path.join(data_dir, "sessions.json")
+        self.signins_path = os.path.join(data_dir, "signins.json")
         self.lock = threading.RLock()
         self._config = None
         self._stamp = None
@@ -191,24 +200,146 @@ class Files:
             self._write(self.config_path, doc)
             self._config = None
 
-    def sessions(self):
+    @staticmethod
+    def _read(path):
         try:
-            with open(self.sessions_path, encoding="utf-8") as fh:
+            with open(path, encoding="utf-8") as fh:
                 return dict(json.load(fh))
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             return {}
+
+    def sessions(self):
+        return self._read(self.sessions_path)
 
     def save_sessions(self, doc):
         with self.lock:
             self._write(self.sessions_path, doc)
+
+    def signins(self):
+        return self._read(self.signins_path)
+
+    def save_signins(self, doc):
+        with self.lock:
+            self._write(self.signins_path, doc)
+
+
+# ===== Who's asking ===========================================================
+def parse_ip(text):
+    try:
+        addr = ipaddress.ip_address(str(text or "").strip())
+    except ValueError:
+        return None
+    return (getattr(addr, "ipv4_mapped", None) or addr)
+
+
+def browser_name(agent):
+    """"Chrome on Windows". Only for the log; browsers can claim to be anything."""
+    agent = str(agent or "")
+    names = (("Edg", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("FxiOS", "Firefox"), ("SamsungBrowser", "Samsung Internet"),
+             ("CriOS", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari"), ("curl/", "curl"), ("python", "a Python script"))
+    systems = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("Mac OS X", "Mac"), ("CrOS", "ChromeOS"), ("Linux", "Linux"))
+    name = next((label for (mark, label) in names if mark.lower() in agent.lower()), "Unknown browser")
+    system = next((label for (mark, label) in systems if mark in agent), "")
+    return name + (f" on {system}" if system else "")
+
+
+class Visitor:
+    """The browser behind a request: its address, and whether it came in through a Cloudflare tunnel."""
+
+    def __init__(self, headers, tunnels):
+        peer = parse_ip(headers.get("X-Real-IP"))  # From nginx: who connected to it
+        claimed = parse_ip(headers.get("CF-Connecting-IP"))
+        self.unknown_tunnel = None  # A local address that passes on Cloudflare's header, but nobody signed in through it yet
+        self.tunnel = False
+        self.addr = peer
+        if claimed and peer:
+            if str(peer) in tunnels:
+                (self.addr, self.tunnel) = (claimed, True)
+            elif peer.is_private or peer.is_loopback:
+                self.unknown_tunnel = str(peer)
+        country = str(headers.get("CF-IPCountry") or "")
+        self.country = (country if self.tunnel and re.fullmatch(r"[A-Z]{2}", country) and country != "XX" else "")
+        self.browser = browser_name(headers.get("User-Agent"))
+        # One person can have a whole /64 of IPv6 addresses, so that counts as one
+        self.key = (str(ipaddress.ip_network((self.addr, 64), strict=False)) if self.addr and self.addr.version == 6 else str(self.addr or "-"))
+
+
+class SignIns:
+    """The sign-in log, and the addresses of the tunnels people sign in through.
+
+    Behind a Cloudflare tunnel every visitor seems to come from the machine that runs cloudflared.
+    Cloudflare puts the real address in CF-Connecting-IP, but anyone on the local network could send
+    that header too, to dodge the limit on wrong passwords. So it only counts from an address that
+    someone who's signed in has come through. Nothing to set up, and guessing can't teach it anything.
+    """
+
+    def __init__(self, files):
+        self.files = files
+        self.lock = threading.Lock()
+        doc = files.signins()
+        self.good = list(doc.get("good") or [])
+        self.bad = list(doc.get("bad") or [])
+        self.tunnels = dict(doc.get("tunnels") or {})  # address -> when it was last used
+        self.saved = 0.0
+
+    def _save(self):
+        self.files.save_signins({"good": self.good, "bad": self.bad, "tunnels": self.tunnels})
+        self.saved = time.time()
+
+    def visitor(self, headers):
+        now = time.time()
+        return Visitor(headers, {addr for (addr, used) in self.tunnels.items() if now - used < FORGET_TUNNEL})
+
+    def trust(self, headers):
+        """Someone who's signed in sent this request, so whatever passed it on is their tunnel."""
+        now = time.time()
+        visitor = self.visitor(headers)
+        addr = (visitor.unknown_tunnel or (str(parse_ip(headers.get("X-Real-IP"))) if visitor.tunnel else None))
+        if addr is None or now - self.tunnels.get(addr, 0) < 86400:
+            return visitor
+        with self.lock:
+            if addr not in self.tunnels:
+                log(f"Cloudflare tunnel at {addr}: wrong passwords now count per visitor, not for everyone behind it")
+            self.tunnels[addr] = int(now)
+            self.tunnels = dict(sorted(self.tunnels.items(), key=lambda item: -item[1])[:8])
+            self._save()
+        return self.visitor(headers)
+
+    def add(self, visitor, result):
+        """result: ok, or what was wrong: user, password, code, blocked"""
+        line = {"time": round(time.time(), 3), "result": result, "addr": str(visitor.addr or "?"), "tunnel": visitor.tunnel,
+                "country": visitor.country, "browser": visitor.browser, "count": 1}
+        with self.lock:
+            lines = (self.good if result == "ok" else self.bad)
+            same = next((old for old in lines[:20] if result != "ok" and line["time"] - old["time"] < 3600
+                         and all(old[key] == line[key] for key in ("result", "addr", "browser"))), None)
+            if same:  # Someone who keeps trying gets one line with a count, so they can't push everything else out
+                line["count"] = same["count"] + 1
+                lines.remove(same)
+            lines.insert(0, line)
+            del lines[KEEP_SIGNINS:]
+            if same and result == "blocked" and time.time() - self.saved < 10:
+                return  # A flood of guesses shouldn't turn into a flood of writes
+            self._save()
+        what = {"ok": "Signed in", "user": "Wrong username", "password": "Wrong password", "code": "Right password, wrong two-factor code",
+                "blocked": "Blocked after too many wrong passwords"}[result]
+        log(f"{what}: {line['addr']}{' ' + line['country'] if line['country'] else ''}{' through the tunnel' if line['tunnel'] else ''}, {line['browser']}")
+
+    def lines(self):
+        with self.lock:
+            return sorted(self.good + self.bad, key=lambda line: -line["time"])
+
+    def last_failure(self):
+        return (self.bad[0]["time"] if self.bad else 0)
 
 
 # ===== The hub login ==========================================================
 class Auth:
     """Sessions are kept as hashes, so the file alone can't sign anyone in."""
 
-    def __init__(self, files):
+    def __init__(self, files, signins):
         self.files = files
+        self.signins = signins
         self.lock = threading.Lock()
         self.sessions = files.sessions()
         self.fails = {}
@@ -223,30 +354,45 @@ class Auth:
         """Changes when the username or password does, which signs everyone out."""
         return hashlib.sha256(f"{auth.get('user')}\0{auth.get('hash')}".encode()).hexdigest()[:16]
 
-    def login(self, user, passwd, expire, client):
+    def login(self, user, passwd, expire, visitor):
         now = time.time()
-        with self.lock:
-            fails = [ts for ts in self.fails.get(client, []) if now - ts < FAIL_WINDOW]
-            self.fails[client] = fails
-            if len(fails) >= MAX_FAILS:
-                raise HubError("Too many failed sign-ins. Wait a few minutes and try again.", 429)
-            fails.append(now)  # Counted first, so parallel guesses can't slip past the limit
         auth = self.files.config()["auth"]
         if not auth.get("hash"):
             raise HubError("The hub has no login yet. In the container, run: pikvm-hub passwd", 503)
-        step = None
+        client = visitor.key
+        with self.lock:
+            self.fails = {key: fresh for (key, times) in self.fails.items() if (fresh := [ts for ts in times if now - ts < FAIL_WINDOW])}
+            # Codes have only six digits, so whoever knows the password doesn't get fresh tries from every new address
+            blocked = (len(self.fails.get(client, [])) >= MAX_FAILS or len(self.fails.get("code", [])) >= MAX_CODE_FAILS)
+            if not blocked:
+                self.fails.setdefault(client, []).append(now)  # Counted first, so parallel guesses can't slip past the limit
+        if blocked:
+            self.signins.add(visitor, "blocked")
+            raise HubError("Too many failed sign-ins. Wait a few minutes and try again.", 429)
+        (step, whole) = (None, passwd)
         if auth.get("totp"):
             (passwd, code) = (passwd[:-6], passwd[-6:])
             step = totp_step(auth["totp"], code)
-        ok = check_password(passwd, auth["hash"]) and hmac.compare_digest(user.encode(), auth["user"].encode())
+        right_passwd = check_password(passwd, auth["hash"])
+        right_user = hmac.compare_digest(user.encode(), auth["user"].encode())
         with self.lock:
+            ok = right_passwd and right_user
             if auth.get("totp"):
                 ok = ok and step is not None and step > self.last_step  # Each code works once
-            if not ok:
-                raise HubError("Wrong username, password, or two-factor code", 403)
-            if step is not None:
-                self.last_step = step
-            self.fails.pop(client, None)
+            if ok:
+                if step is not None:
+                    self.last_step = step
+                self.fails.pop(client, None)
+        if not ok:
+            if auth.get("totp") and check_password(whole, auth["hash"]):  # Checked for every failure, so the time it takes gives nothing away
+                right_passwd = True  # They left out the code
+            result = ("user" if not right_user else ("code" if right_passwd else "password"))
+            if result == "code":
+                with self.lock:
+                    self.fails.setdefault("code", []).append(now)
+            self.signins.add(visitor, result)
+            raise HubError("Wrong username, password, or two-factor code", 403)
+        with self.lock:
             token = secrets.token_urlsafe(32)
             life = min(expire, FOREVER) if expire > 0 else FOREVER
             self.sessions = {key: val for (key, val) in self.sessions.items() if val[0] > now}
@@ -260,10 +406,20 @@ class Auth:
         session = self.sessions.get(self._digest(token))
         return bool(session and session[0] > time.time() and session[1] == self._tag(self.files.config()["auth"]))
 
+    def count(self):
+        now = time.time()
+        tag = self._tag(self.files.config()["auth"])
+        return sum(1 for (until, was) in list(self.sessions.values()) if until > now and was == tag)
+
     def logout(self, token):
         with self.lock:
             if self.sessions.pop(self._digest(token or ""), None):
                 self.files.save_sessions(self.sessions)
+
+    def logout_all(self):
+        with self.lock:
+            self.sessions = {}
+            self.files.save_sessions(self.sessions)
 
 
 # ===== PiKVMs =================================================================
@@ -291,6 +447,10 @@ def parse_url(text):
 
 
 class Offline(Exception):
+    pass
+
+
+class Blocked(Offline):
     pass
 
 
@@ -344,6 +504,9 @@ class Unit:
             data = resp.read(1 << 20)
             return (resp.status, resp.headers, data)
         except (OSError, http.client.HTTPException) as ex:
+            if firewall.blocks(addr, port):
+                raise Blocked(f"The hub's firewall doesn't know this address yet. In the hub's container, run: pikvm-hub firewall allow {addr}"
+                              + ("" if port in (80, 443) else f":{port}")) from ex
             raise Offline(f"No answer from {self.record['url']}") from ex
         finally:
             conn.close()
@@ -539,6 +702,8 @@ class Units:
             try:
                 unit.sign_in(record["passwd"], code)
                 unit.refresh()
+            except Blocked as ex:
+                raise HubError(str(ex), 400)
             except Offline as ex:
                 raise HubError(f"{ex}. Check the address, and that the PiKVM is on.", 400)
         if not name:
@@ -639,6 +804,12 @@ class Handler(themes.Handler):
         origin = self.headers.get("Origin")
         return not origin or urllib.parse.urlsplit(origin).netloc.lower() == (self.headers.get("Host") or "").lower()
 
+    def _skip_body(self):
+        """Answering before the request was read looks like a crash to nginx"""
+        length = self.headers.get("Content-Length") or ""
+        if length.isdigit():
+            self.rfile.read(min(int(length), 3 << 20))  # nginx stops anything bigger
+
     def _empty(self, status, headers=None):
         self.send_response(status)
         self.send_header("Content-Length", "0")
@@ -689,7 +860,8 @@ class Handler(themes.Handler):
         form = urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8", "replace"), keep_blank_values=True)
         field = (lambda name: form.get(name, [""])[0])
         expire = (int(field("expire")) if field("expire").isdigit() else 0)
-        (token, life) = self.server.auth.login(field("user").strip(), field("passwd"), expire, self.headers.get("X-Real-IP", "-"))
+        (token, life) = self.server.auth.login(field("user").strip(), field("passwd"), expire, self.server.signins.visitor(self.headers))
+        self.server.signins.add(self.server.signins.trust(self.headers), "ok")
         self._send(200, json.dumps({"ok": True, "result": {}}), extra=self._cookie(token, life))
 
     def _handle(self, method):
@@ -710,10 +882,12 @@ class Handler(themes.Handler):
                 return self._send(200, json.dumps({"ok": True, "result": {}}), extra=self._cookie("", 0))
             if parts[:1] == ["ui-themes"]:
                 if parts != ["ui-themes", "active"] and not self._signed_in():
+                    self._skip_body()
                     raise HubError("Sign in to the hub first", 401)
                 self.path = self.path[len("/ui-themes"):]
                 return super()._handle(method)
             if not self._signed_in():
+                self._skip_body()
                 raise HubError("Sign in to the hub first", 401)
             if parts == ["api", "auth", "check"]:
                 return self._ok({})
@@ -734,8 +908,19 @@ class Handler(themes.Handler):
 
     def _hub(self, method, parts):
         units = self.server.units
+        signins = self.server.signins
+        signins.trust(self.headers)
         if method == "GET" and parts == ["api", "hub", "state"]:
-            return self._ok({"version": self.server.version, "units": units.state()})
+            return self._ok({"version": self.server.version, "units": units.state(), "last_failure": signins.last_failure()})
+        if method == "GET" and parts == ["api", "hub", "signins"]:
+            return self._ok({"signins": signins.lines(), "sessions": self.server.auth.count()})
+        if method == "POST" and parts == ["api", "hub", "signout-all"]:
+            if self.headers.get("X-Hub") != "1":
+                raise HubError("Missing X-Hub header", 403)
+            self.server.auth.logout_all()
+            log("Signed out everywhere")
+            self._send(200, json.dumps({"ok": True, "result": {}}), extra=self._cookie("", 0))
+            return cut_connections(self.server.run_dir)
         if method in ("POST", "DELETE") and parts[:3] == ["api", "hub", "units"]:
             if self.headers.get("X-Hub") != "1":
                 raise HubError("Missing X-Hub header", 403)
@@ -754,6 +939,17 @@ class Handler(themes.Handler):
         raise HubError("Not found", 404)
 
 
+def cut_connections(run_dir):
+    """nginx checks the login when a connection opens, so an open console would outlive its session.
+    Only root can restart nginx, so pikvm-hub-cut.path does that when this file appears, and deletes it."""
+    try:
+        os.close(os.open(os.path.join(run_dir, "cut"), os.O_CREAT | os.O_WRONLY, 0o600))
+    except FileExistsError:
+        pass
+    except OSError as ex:
+        log(f"Couldn't cut the open connections: {ex}")
+
+
 class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
     request_queue_size = 128
@@ -761,7 +957,9 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     def __init__(self, path, data_dir):
         files = Files(data_dir)
         self.version = version()
-        self.auth = Auth(files)
+        self.run_dir = os.path.dirname(path)
+        self.signins = SignIns(files)
+        self.auth = Auth(files, self.signins)
         self.units = Units(files, os.path.join(os.path.dirname(path), "tokens.json"))
         self.store = themes.Store(os.path.join(data_dir, "ui-themes"), "direct", data_dir, "", "")
         if os.path.exists(path):
@@ -800,6 +998,8 @@ def cmd_passwd(args):
     first = not config["auth"].get("hash")
     config["auth"].update({"user": user, "hash": hash_password(passwd)})
     files.save_config(config)
+    if not first:
+        cut_connections(args.run_dir)
     print(f"Hub login saved for {user!r}." + ("" if first else " Everyone who was signed in has to sign in again."))
 
 
@@ -828,6 +1028,24 @@ def cmd_2fa(args):
 def cmd_list(args):
     for record in Files(args.data_dir).config()["units"]:
         print(f"{record['id']:24} {record['url']:32} {record['name']}{'  (2FA)' if record.get('totp') else ''}")
+
+
+def cmd_signins(args):
+    what = {"ok": "signed in", "user": "wrong username", "password": "WRONG PASSWORD", "code": "RIGHT PASSWORD, WRONG CODE", "blocked": "blocked, too many tries"}
+    lines = SignIns(Files(args.data_dir)).lines()
+    for line in lines[:50]:
+        times = (f" x{line['count']}" if line["count"] > 1 else "")
+        print(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(line['time']))}  {what[line['result']] + times:32} {line['addr']} {line['country']}  {line['browser']}")
+    if not lines:
+        print("No sign-ins recorded yet.")
+
+
+def cmd_firewall(args):
+    args.user = "pikvm-hub"
+    try:
+        firewall.command(args, Files(args.data_dir).config()["units"], parse_url)
+    except HubError as ex:
+        sys.exit(str(ex))
 
 
 def _open(url, method="GET"):
@@ -894,6 +1112,7 @@ def cmd_uninstall(_):
 def main():
     parser = argparse.ArgumentParser(prog="pikvm-hub", description="PiKVM Console Hub")
     parser.add_argument("--data-dir", default=DATA_DIR)
+    parser.add_argument("--run-dir", default="/run/pikvm-hub")
     sub = parser.add_subparsers(dest="cmd", required=True)
     serve = sub.add_parser("serve", help="run the service (systemd does this)")
     serve.add_argument("--socket", default="/run/pikvm-hub/hub.sock")
@@ -901,13 +1120,17 @@ def main():
     passwd.add_argument("--user")
     twofa = sub.add_parser("2fa", help="two-factor code for the hub login")
     twofa.add_argument("switch", choices=("on", "off"))
+    sub.add_parser("signins", help="who signed in to the hub, and who tried")
+    fire = sub.add_parser("firewall", help="limit what this container can reach to the PiKVMs, DNS and updates")
+    fire.add_argument("action", choices=("on", "off", "status", "allow", "apply"), metavar="on|off|status|allow")
+    fire.add_argument("address", nargs="?", help="with allow: the address of a PiKVM you're about to add")
     sub.add_parser("list", help="show the machines on the hub")
     update = sub.add_parser("update", help="install the latest release from GitHub")
     update.add_argument("file", nargs="?", help="a downloaded package to install instead")
     sub.add_parser("version", help="installed and latest version")
     sub.add_parser("uninstall", help="remove the hub, keeping its login, machines and themes")
     args = parser.parse_args()
-    commands = {"serve": cmd_serve, "passwd": cmd_passwd, "2fa": cmd_2fa, "list": cmd_list,
+    commands = {"serve": cmd_serve, "passwd": cmd_passwd, "2fa": cmd_2fa, "list": cmd_list, "signins": cmd_signins, "firewall": cmd_firewall,
                 "update": cmd_update, "version": cmd_version, "uninstall": cmd_uninstall}
     try:
         commands[args.cmd](args)

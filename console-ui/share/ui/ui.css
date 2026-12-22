@@ -552,6 +552,26 @@ body:has(#hid-recorder-led[class*="red"]) .tab[data-tab="macros"] .badge,
 body:has(#hid-recorder-led[class*="yellow"]) .tab[data-tab="macros"] .badge { display: block; }
 body:has(#hid-recorder-led[class*="yellow"]) .tab[data-tab="macros"] .badge { background: var(--ok); }
 
+/* Saved macros */
+.macro-label { margin: 20px 0 6px; }
+.macro-label + .timer { margin-top: 6px; }
+.macro { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+.macro:hover { background: var(--surface); }
+.ui .macro button.macro-main {
+	flex: 1 1 auto; min-width: 0; height: auto; min-height: 52px; padding: 7px 8px; gap: 12px;
+	justify-content: flex-start; text-align: left; white-space: normal; background: none; border: 0;
+}
+.ui .macro button.macro-main:active:not(:disabled) { transform: none; }
+.macro-main .ic { color: var(--accent-text); }
+.ui .macro button.icon { flex: none; width: 36px; height: 36px; color: var(--text-dim); background: none; border-color: transparent; }
+.ui .macro button.icon:hover:not(:disabled) { color: var(--text); background: var(--surface-3); }
+.ui .macro button.macro-del:hover:not(:disabled) { color: var(--danger); }
+.macro.playing { background: var(--accent-soft); }
+.macro-save { display: flex; gap: 10px; margin: 0 0 14px; }
+.macro-save.hidden { display: none; }
+.macro-save input { flex: 1; min-width: 0; }
+.macro-error { margin: 0 0 14px; }
+
 /* Drive */
 .drive-status { display: flex; align-items: center; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
 .drive-status #msd-status { flex: 1; }

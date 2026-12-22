@@ -23,7 +23,21 @@
 .hub-dialog .f input { font-weight: 400; height: 42px; }
 .f-row { display: flex; gap: 14px; }
 .dialog-buttons { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
+#signins { position: relative; }
+.signins-dot { position: absolute; top: 7px; left: 26px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); border: 2px solid var(--topbar); box-sizing: content-box; }
+.signins-dot.hidden { display: none; }
+.signins-list { max-height: min(420px, 50vh); overflow-y: auto; margin: 14px -8px 0; padding: 0 8px; scrollbar-width: thin; }
+.signin { display: flex; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.signin:last-child { border-bottom: 0; }
+.signin .dot { flex: none; position: relative; top: -1px; }
+.signin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.signin-what { font-weight: 500; }
+.signin-who { color: var(--text-dim); font-size: 13px; overflow-wrap: anywhere; }
+.signin-when { flex: none; color: var(--text-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.hub-dialog .login-error { margin-top: 14px; }
 @media (max-width: 760px) {
+	#signins .bar-text { display: none; }
+	.signins-dot { left: 20px; }
 	.hub-home { padding-top: 28px; }
 	.page-bar { padding: 0 10px 0 16px; gap: 2px; }
 	.page-bar .tb-sep { display: none; }

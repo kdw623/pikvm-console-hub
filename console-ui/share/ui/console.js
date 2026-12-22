@@ -18,6 +18,7 @@ import {clipboard} from "../js/kvm/clipboard.js";
 // Loaded with this file's ?v= so a CDN (e.g. Cloudflare) can't serve a stale copy after an update
 const uiTheme = await import(new URL("./theme.js" + new URL(import.meta.url).search, import.meta.url).href);
 const hub = await import(new URL("./hub.js" + new URL(import.meta.url).search, import.meta.url).href);
+const macros = await import(new URL("./macros.js" + new URL(import.meta.url).search, import.meta.url).href);
 
 
 const BUILT_FOR_KVMD = "4.246";
@@ -82,6 +83,7 @@ export function main() {
 	initHub();
 	initPower();
 	initText();
+	macros.init(uiTheme.api, Boolean(hub.UNIT));
 	initMirrors();
 	initTerminal();
 	initSliders();

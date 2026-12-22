@@ -26,12 +26,16 @@ Two kinds of theme, both plain .css files with a header comment:
 
 One color theme and one layout theme are active at a time, for every browser.
 
+It also keeps the saved macros: recordings made in the Macros panel, under a name, so they work from
+every browser. They're stored as plain JSON, readable only by this service's own user.
+
 Where things live:
   * Listens on a unix socket. kvmd-nginx proxies /ui-themes/ to it through the "ui-themes"
     extra, after kvmd has checked the PiKVM login. Uploads are the exception: they can be
     bigger than kvmd-nginx's 4 KB body limit, which also applies to its login check, so
     /ui-themes/upload skips nginx's check and this service asks kvmd itself instead
     (GET /auth/check on kvmd's socket, with the browser's cookie or auth headers).
+    Saving a macro works the same way.
   * Themes and settings live on PiKVM's persistent storage partition (PST), which stays
     read-only. Writes go through `kvmd-pstrun`, which makes it writable only for one command.
   * "Open this interface by default" is kept in settings.json and mirrored into a flag file
@@ -48,10 +52,15 @@ API (paths as seen by this service; the browser uses /ui-themes/<path>):
   POST   /select            {"id": "<color theme id>"}
   POST   /select-layout     {"id": "<layout id>" or "standard"}
   POST   /settings          {"open_new_ui": true|false, "host_os": "win"|"mac"|"linux"} (either or both)
+  GET    /macros            saved macros, without their events
+  GET    /macros/<id>       one macro: {"id", "name", "events"}, events as in kvmd's own exported scripts
+  POST   /macros/save[?replace=1]    {"name", "events"}, max 2 MB
+  DELETE /macros/<id>
 Changing requests must carry the header "X-UI-Themes: 1" (cross-site forms can't send it).
 """
 
 import argparse
+import hashlib
 import http.client
 import http.server
 import json
@@ -85,6 +94,13 @@ MAX_BODY = 64 * 1024
 SETTINGS = {"open_new_ui": False, "host_os": "win"}  # Defaults; host_os = the computer the PiKVM controls
 HOST_OSES = ("win", "mac", "linux")
 MAX_THEMES = 50
+MACRO_FORMAT = "pikvm-console-ui-macro/1"
+MAX_MACRO_BODY = 2 * 1024 * 1024  # Mouse movement adds up: about a minute and a half of nothing else per megabyte
+MAX_MACROS = 50
+MACRO_EVENTS = (  # What kvmd's recorder can play
+    "delay", "delay_random", "print", "key", "mouse_button", "mouse_move", "mouse_move_random",
+    "mouse_relative", "mouse_wheel", "atx_button", "gpio_switch", "gpio_pulse",
+)
 # Blocked in layout themes (checked on lowercased CSS with comments removed; backslashes are
 # blocked too, so none of these can be spelled with CSS escapes).
 LAYOUT_BLOCKED = (
@@ -292,12 +308,49 @@ def theme_file_doc(theme):
     return {key: theme[key] for key in ("format", "name", "author", "version", "description", "base", "colors") if key in theme} | {"format": FORMAT}
 
 
+# ===== Macros =================================================================
+def macro_id(name):
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:32].strip("-")
+    if slug and name.isascii():
+        return slug
+    # Names in other alphabets have few or no letters left at this point, so tell them apart by a hash
+    return ((slug[:20].strip("-") or "macro") + "-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:8])
+
+
+def validate_macro(data):
+    """The browser's own recorder (kvmd's) checks every field again before it plays anything."""
+    if not isinstance(data, dict):
+        raise ThemeError("Expected a JSON object")
+    name = clean_text(data.get("name"), "name")
+    if not name:
+        raise ThemeError("Give the macro a name")
+    events = data.get("events")
+    if not isinstance(events, list) or not events:
+        raise ThemeError("There's nothing recorded to save")
+    (millis, power) = (0, False)
+    for event in events:
+        if not isinstance(event, dict) or event.get("event_type") not in MACRO_EVENTS or not isinstance(event.get("event"), dict):
+            raise ThemeError("That isn't a recording PiKVM can play")
+        kind = event["event_type"]
+        if kind in ("delay", "delay_random"):
+            value = event["event"].get("millis" if kind == "delay" else "range")
+            if kind == "delay_random" and isinstance(value, dict):
+                value = value.get("max")
+            if type(value) is not int or value < 0:
+                raise ThemeError("That isn't a recording PiKVM can play (bad delay)")
+            millis += value
+        elif kind == "atx_button":
+            power = True
+    return {"id": macro_id(name), "name": name, "events": events, "millis": millis, "power": power}
+
+
 # ===== Storage ================================================================
 class Store:
     def __init__(self, data_dir, writer, tmp_dir, pstrun, flag_file):
         self.data_dir = data_dir
         self.themes_dir = os.path.join(data_dir, "themes")
         self.layouts_dir = os.path.join(data_dir, "layouts")
+        self.macros_dir = os.path.join(data_dir, "macros")
         self.active_path = os.path.join(data_dir, "active.json")
         self.layout_path = os.path.join(data_dir, "layout.json")
         self.settings_path = os.path.join(data_dir, "settings.json")
@@ -305,6 +358,7 @@ class Store:
         self.tmp_dir = tmp_dir
         self.pstrun = pstrun
         self.flag_file = flag_file
+        self._macro_list = {}  # id -> (file's stamp, its line in the list), so listing doesn't parse every recording each time
 
     # --- reading
     def status(self):
@@ -403,14 +457,14 @@ class Store:
         if not writable:
             raise ThemeError(reason, 503)
 
-    def write_text(self, dest, text):
+    def write_text(self, dest, text, mode="0644"):
         self._check_writable()
         fd, tmp = tempfile.mkstemp(prefix=".ui-themes-", suffix=os.path.splitext(dest)[1], dir=self.tmp_dir)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(text)
-            os.chmod(tmp, 0o644)
-            self._run(["/usr/bin/install", "-D", "-m", "0644", tmp, dest])
+            os.chmod(tmp, int(mode, 8))
+            self._run(["/usr/bin/install", "-D", "-m", mode, tmp, dest])
         finally:
             try:
                 os.unlink(tmp)
@@ -459,6 +513,56 @@ class Store:
         if layout_id not in BUILTIN_LAYOUTS and self.get_layout(layout_id) is None:
             raise ThemeError("No such layout theme", 404)
         self.write_json(self.layout_path, {"id": layout_id})
+
+    # --- Macros
+    def _macro_ids(self):
+        if not os.path.isdir(self.macros_dir):
+            return []
+        return [fname[:-5] for fname in sorted(os.listdir(self.macros_dir)) if fname.endswith(".json") and not fname.startswith(".")]
+
+    def get_macro(self, saved_id):
+        if saved_id not in self._macro_ids():  # Also keeps "../" out of the path
+            return None
+        path = os.path.join(self.macros_dir, saved_id + ".json")
+        try:
+            with open(path, encoding="utf-8") as fh:
+                macro = validate_macro(json.load(fh))
+            macro["updated"] = int(os.stat(path).st_mtime)
+        except Exception as ex:  # A broken file must not break the list
+            log(f"Skipping macro file {saved_id}.json: {ex}")
+            return None
+        return (macro if macro["id"] == saved_id else None)
+
+    def list_macros(self):
+        lines = {}
+        for saved_id in self._macro_ids():
+            try:
+                st = os.stat(os.path.join(self.macros_dir, saved_id + ".json"))
+            except OSError:
+                continue
+            stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+            line = self._macro_list.get(saved_id)
+            if line is None or line[0] != stamp:
+                macro = self.get_macro(saved_id)
+                line = (stamp, ({**macro, "events": len(macro["events"])} if macro else None))
+            lines[saved_id] = line
+        self._macro_list = lines
+        return sorted((macro for (_, macro) in lines.values() if macro), key=lambda m: m["name"].lower())
+
+    def save_macro(self, macro, replace):
+        saved = self._macro_ids()
+        if macro["id"] in saved and not replace:
+            raise ThemeError(f"A macro named \"{macro['name']}\" already exists", 409)
+        if macro["id"] not in saved and len(saved) >= MAX_MACROS:
+            raise ThemeError(f"Too many macros (max {MAX_MACROS}). Delete one first.", 409)
+        text = json.dumps({"format": MACRO_FORMAT, "name": macro["name"], "events": macro["events"]}, ensure_ascii=False, separators=(",", ":"))
+        self.write_text(os.path.join(self.macros_dir, macro["id"] + ".json"), text + "\n", "0600")
+
+    def delete_macro(self, saved_id):
+        if saved_id not in self._macro_ids():
+            raise ThemeError("No such macro", 404)
+        self._check_writable()
+        self._run(["/usr/bin/rm", "-f", os.path.join(self.macros_dir, saved_id + ".json")])
 
     # --- Settings: "Open this interface by default" and the host's operating system
     def settings(self):
@@ -587,7 +691,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         parts = [urllib.parse.unquote(p) for p in url.path.split("/") if p]
         return (parts, urllib.parse.parse_qs(url.query))
 
-    def _read_body(self, json_only=True):
+    def _macros(self):
+        (writable, reason) = self.store.status()
+        return {"macros": self.store.list_macros(), "writable": writable, "reason": reason}
+
+    def _read_body(self, json_only=True, limit=MAX_BODY, what="Theme file"):
         ctype = self.headers.get("Content-Type", "")
         if json_only and "json" not in ctype:
             raise ThemeError("Expected Content-Type: application/json", 415)
@@ -597,16 +705,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             raise ThemeError("Bad Content-Length")
-        if length > MAX_BODY:
-            raise ThemeError(f"Theme file is too big (max {MAX_BODY // 1024} KB)", 413)
+        if length > limit:
+            size = (f"{limit // 1024} KB" if limit < 1024 * 1024 else f"{limit // 1024 // 1024} MB")
+            raise ThemeError(f"{what} is too big (max {size})", 413)
         raw = self.rfile.read(length) if length > 0 else b""
         try:
             return raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise ThemeError("The file must be UTF-8 text")
 
-    def _read_json(self):
-        text = self._read_body(json_only=True)
+    def _read_json(self, **kwargs):
+        text = self._read_body(json_only=True, **kwargs)
         try:
             return json.loads(text or "null")
         except json.JSONDecodeError as ex:
@@ -638,6 +747,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         "theme": next((t for t in themes if t["id"] == active), None),
                         "layout": ({"id": layout["id"], "name": layout["name"], "css": layout["css"]} if layout else None),
                     })
+                if parts == ["macros"]:
+                    return self._ok(self._macros())
+                if len(parts) == 2 and parts[0] == "macros":
+                    macro = self.store.get_macro(parts[1])
+                    if macro is None:
+                        raise ThemeError("No such macro", 404)
+                    return self._ok({key: macro[key] for key in ("id", "name", "events")})
                 if len(parts) == 2 and parts[0] in ("themes", "layouts"):
                     theme = (self.store.get_theme(parts[1]) if parts[0] == "themes" else self.store.get_layout(parts[1]))
                     if theme is None:
@@ -657,6 +773,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.store.save(theme, replace)
                     log(f"Saved {theme['kind']} theme {theme['id']!r} ({theme['name']})")
                     return self._ok({"saved": theme["id"], "kind": theme["kind"], **self._state()})
+                if parts == ["macros", "save"]:
+                    body = self._read_json(limit=MAX_MACRO_BODY, what="The recording")
+                    if not self._signed_in():  # Same as for uploads
+                        raise ThemeError("Sign in to PiKVM first", 401)
+                    macro = validate_macro(body)
+                    self.store.save_macro(macro, query.get("replace", ["0"])[0] in ("1", "true"))
+                    log(f"Saved macro {macro['id']!r} ({len(macro['events'])} events)")
+                    return self._ok({"saved": macro["id"], **self._macros()})
                 if parts == ["select"]:
                     theme_id = self._read_id()
                     self.store.set_active(theme_id)
@@ -684,6 +808,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.store.delete(("colors" if parts[0] == "themes" else "layout"), parts[1])
                     log(f"Deleted {parts[0][:-1]} {parts[1]!r}")
                     return self._ok(self._state())
+                if len(parts) == 2 and parts[0] == "macros":
+                    self.store.delete_macro(parts[1])
+                    log(f"Deleted macro {parts[1]!r}")
+                    return self._ok(self._macros())
             raise ThemeError("Not found", 404)
         except ThemeError as ex:
             self._error(ex.status, str(ex))
