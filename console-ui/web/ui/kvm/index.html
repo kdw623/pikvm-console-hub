@@ -19,11 +19,11 @@
     <link rel="stylesheet" href="../../share/css/kvm/keyboard.css">
     <link rel="stylesheet" href="../../share/css/tabs.css">
     <link rel="stylesheet" href="../../share/css/kvm/about.css">
-    <link rel="stylesheet" href="../../share/ui/ui.css?v=0.7.3-ae1592c9">
+    <link rel="stylesheet" href="../../share/ui/ui.css?v=0.8.0-93f4631f">
     <script type="module">
       import {setRootPrefix} from "../../share/js/vars.js";
       setRootPrefix("../../");
-      import {main} from "../../share/ui/console.js?v=0.7.3-ae1592c9";
+      import {main} from "../../share/ui/console.js?v=0.8.0-93f4631f";
       main();
     </script>
     <script>try { var l = JSON.parse(localStorage.getItem("ui.layoutCache") || "null"); if (l && l.css) { document.documentElement.dataset.layoutTheme = l.id; var t = document.createElement("style"); t.id = "ui-theme-layout"; t.textContent = l.css; document.head.appendChild(t); } } catch (e) {}</script>
@@ -365,8 +365,8 @@
               </div>
               <hr id="msd-insert-hr" class="hidden">
               <div class="two">
-                <button id="msd-new-select-button" disabled>Upload new image</button>
-                <button id="msd-remote-select-button" disabled>Bind remote image</button>
+                <button id="msd-new-select-button" disabled>Upload image</button>
+                <button id="msd-remote-select-button" disabled>Bind remote</button>
               </div>
               <div class="sub-box hidden" id="msd-new-sub">
                 <label class="f">Choose a local file<input id="msd-new-file" type="file"></label>
@@ -602,6 +602,15 @@
             <div class="feature-disabled" id="system-tool-wol">
               <button class="li __gpio-button-__wol__ __gpio-button" data-gpio-channel="__wol__" data-gpio-confirm="Are you sure to send Wake-on-LAN packet to the host?"><svg class="ic"><use href="#i-zap"/></svg><span class="grow">Wake on LAN</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
             </div>
+            <div class="divider"></div>
+            <div class="section-label">This interface</div>
+            <div class="row"><div class="grow"><div class="t">PiKVM Console UI <span id="ui-version">0.8.0</span></div><div class="d" id="ui-update-status" role="status"></div></div><button id="ui-update-check">Check now</button></div>
+            <div class="hidden" id="ui-update-box">
+              <div class="t">Version <span id="ui-update-latest"></span> is available</div>
+              <div class="muted small">In the terminal, run <b>su -</b> first, then this command. Your themes and settings are kept. <a target="_blank" rel="noopener" href="https://github.com/kdw623/pikvm-console-ui/releases/latest">What's new</a></div>
+              <div class="cmd"><code>pikvm-console-ui update</code><button class="icon" id="ui-update-copy" title="Copy the command"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+            </div>
+            <div class="row" id="ui-update-auto-row"><div class="grow"><div class="t">Check for updates daily</div><div class="d">Your browser asks GitHub for the latest version number.</div></div><label class="tg"><input type="checkbox" id="ui-update-auto-switch" ><span></span></label></div>
           </div>
         </div>
 

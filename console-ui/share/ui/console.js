@@ -87,6 +87,7 @@ export function main() {
 	initSliders();
 	initLinks();
 	initVersionCheck();
+	initUpdateCheck();
 	initPhone();
 	initAbout();
 
@@ -1206,6 +1207,85 @@ function initVersionCheck() {
 		});
 		document.body.appendChild(toast);
 	});
+}
+
+
+/* ---------- Is there a newer release of this interface? -----------------------
+ * The browser asks GitHub, at most once a day and only while the switch is on. The PiKVM itself
+ * never does. Updating stays a command, because it needs root. */
+const LATEST_URL = "https://api.github.com/repos/kdw623/pikvm-console-ui/releases/latest";
+const UPDATE_EVERY = 24 * 60 * 60 * 1000;
+
+function isNewer(a, b) {
+	let pa = a.split(".").map(Number);
+	let pb = b.split(".").map(Number);
+	for (let i = 0; i < Math.max(pa.length, pb.length); ++i) {
+		if ((pa[i] || 0) !== (pb[i] || 0)) {
+			return (pa[i] || 0) > (pb[i] || 0);
+		}
+	}
+	return false;
+}
+
+function initUpdateCheck() {
+	let button = $("ui-update-check");
+	if (hub.UNIT) { // The hub brings its own copy of this interface and its own update command
+		for (let id of ["ui-update-check", "ui-update-status", "ui-update-auto-row"]) {
+			$(id).classList.add("hidden");
+		}
+		return;
+	}
+
+	let current = $("ui-version").textContent.trim();
+	let show = function(latest) {
+		let newer = isNewer(latest, current);
+		$("ui-update-latest").textContent = latest;
+		$("ui-update-box").classList.toggle("hidden", !newer);
+		$("ui-update-status").textContent = (newer ? "Update available." : "You're up to date.");
+		document.documentElement.classList.toggle("has-update", newer);
+	};
+	let check = async function(manual) {
+		button.disabled = true;
+		if (manual) {
+			$("ui-update-status").textContent = "Checking...";
+		}
+		store.set("ui.update.checked", String(Date.now())); // Also after a failure: retry tomorrow
+		try {
+			let resp = await fetch(LATEST_URL, {cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10000)});
+			let latest = (resp.ok ? String((await resp.json()).tag_name).replace(/^v/, "") : "");
+			if (!/^\d+(\.\d+)*$/.test(latest)) {
+				throw new Error("Bad answer");
+			}
+			store.set("ui.update.latest", latest);
+			show(latest);
+		} catch {
+			if (manual) {
+				$("ui-update-status").textContent = "Couldn't reach GitHub.";
+			}
+		} finally {
+			button.disabled = false;
+		}
+	};
+
+	let auto = $("ui-update-auto-switch");
+	auto.checked = (store.get("ui.update.auto", "1") === "1");
+	auto.addEventListener("change", function() {
+		store.set("ui.update.auto", auto.checked ? "1" : "0");
+		if (auto.checked) {
+			check(false);
+		}
+	});
+	button.addEventListener("click", () => check(true));
+	$("ui-update-copy").addEventListener("click", () => clipboard.setText("pikvm-console-ui update"));
+
+	let known = store.get("ui.update.latest", "");
+	if (known && isNewer(known, current)) {
+		show(known);
+	}
+	let age = Date.now() - Number(store.get("ui.update.checked", "0"));
+	if (auto.checked && !(age >= 0 && age < UPDATE_EVERY)) {
+		check(false);
+	}
 }
 
 
