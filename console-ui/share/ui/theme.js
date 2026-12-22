@@ -240,16 +240,16 @@ export async function communityThemes() {
 		return __community.themes;
 	}
 	let index = await (await fromCommunity("index.json")).json();
-	let clean = (list) => (Array.isArray(list) ? list : []).filter((t) => t && /^[a-z0-9-]{1,32}$/.test(t.id) && typeof t.name === "string").map((t) => ({
-		id: t.id, name: t.name, author: String(t.author || ""), version: String(t.version || ""), description: String(t.description || ""), base: t.base,
+	let clean = (list) => (Array.isArray(list) ? list : []).filter((t) => t && /^[a-z0-9-]{1,32}$/.test(t.id) && typeof t.name === "string" && /^(colors|layouts)\/[a-z0-9-]+\.css$/.test(t.file)).map((t) => ({
+		id: t.id, file: t.file, name: t.name, author: String(t.author || ""), version: String(t.version || ""), description: String(t.description || ""), base: t.base,
 		colors: Object.fromEntries(Object.entries(t.colors || {}).filter(([_, value]) => VALUE_RE.test(value))),
 	}));
 	__community = {time: Date.now(), themes: {colors: clean(index.colors), layout: clean(index.layouts)}};
 	return __community.themes;
 }
 
-export async function communityCss(kind, id) {
-	return await (await fromCommunity(`${kind === "colors" ? "colors" : "layouts"}/${id}.css`)).text();
+export async function communityCss(theme) {
+	return await (await fromCommunity(theme.file)).text();
 }
 
 

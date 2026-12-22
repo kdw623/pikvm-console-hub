@@ -569,7 +569,7 @@ async function addCommunityTheme(kind, theme, update=false) {
 	let card = $(MENUS[kind].list).querySelector(`.theme-card[data-id="${CSS.escape(theme.id)}"]`);
 	card.classList.add("busy");
 	try {
-		let css = await uiTheme.communityCss(kind, theme.id);
+		let css = await uiTheme.communityCss(theme);
 		let result = await uiTheme.api("POST", "upload" + (update ? "?replace=1" : ""), css, "text/css");
 		setThemeState(result);
 		if (update) {
@@ -590,7 +590,7 @@ async function downloadTheme(kind, theme) {
 		if (!resp.ok) {
 			throw new Error(`error ${resp.status}`);
 		}
-		uiTheme.downloadText(`${theme.id}.css`, await resp.text());
+		uiTheme.downloadText(theme.id + (kind === "colors" ? ".css" : "-layout.css"), await resp.text());
 	} catch (ex) {
 		showThemeError(`Couldn't download the theme (${ex.message})`);
 	}

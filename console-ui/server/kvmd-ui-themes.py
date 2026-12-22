@@ -143,6 +143,11 @@ def slugify(name):
     return slug or "theme"
 
 
+def theme_filename(theme):
+    """A color theme and its layout often share a name, so the layout's file says what it is"""
+    return theme["id"] + ("-layout.css" if theme["kind"] == "layout" else ".css")
+
+
 def clean_meta(meta):
     out = {field: clean_text(meta.get(field), field) for field in TEXT_LIMITS}
     if not out["name"]:
@@ -760,7 +765,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         raise ThemeError("No such theme", 404)
                     css = (color_theme_css(theme) if parts[0] == "themes" else theme["css"])
                     return self._send(200, css, "text/css; charset=utf-8",
-                                      {"Content-Disposition": f"attachment; filename=\"{theme['id']}.css\""})
+                                      {"Content-Disposition": f"attachment; filename=\"{theme_filename(theme)}\""})
             elif method == "POST":
                 self._guard()
                 if parts == ["upload"]:
