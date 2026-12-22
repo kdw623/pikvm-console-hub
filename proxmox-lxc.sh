@@ -5,7 +5,7 @@
 #   ./proxmox-lxc.sh                 create the container and install the hub in it
 #   ./proxmox-lxc.sh update <CTID>   install this package in an existing hub container
 #
-# Normal updates don't need this script: pct exec <CTID> -- /usr/local/bin/pikvm-hub update
+# Normal updates don't need this script: pct exec <CTID> -- pikvm-hub update
 #
 # It asks a few questions; press Enter for the defaults. To skip a question, set it beforehand:
 #   CTID=120 CT_HOSTNAME=pikvm-hub STORAGE=local-lvm BRIDGE=vmbr0 IP=192.168.1.50/24 GATEWAY=192.168.1.1 VLAN=20
@@ -160,5 +160,6 @@ pct exec "$CTID" -- sh -c '/usr/local/bin/pikvm-hub passwd --user "$1" < /root/.
 
 echo
 echo "Done. Open https://$(pct exec "$CTID" -- hostname -I | awk '{print $1}')/ and add your PiKVMs."
-echo "To update it later: pct exec $CTID -- /usr/local/bin/pikvm-hub update"
+echo "To update it later: pct exec $CTID -- pikvm-hub update"
+echo "To get inside the container: pct enter $CTID (its Console asks for a Debian login, which isn't the hub's and isn't set)"
 [ "$IP" != dhcp ] || echo "Give it a fixed address in your router's DHCP settings so the link keeps working."

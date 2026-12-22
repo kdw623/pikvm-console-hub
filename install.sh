@@ -53,6 +53,7 @@ install_hub() {
 	rm -rf "$LIB"
 	mv "$LIB.new" "$LIB"
 	ln -sf "$LIB/pikvm-hub.py" /usr/local/bin/pikvm-hub
+	ln -sf /usr/local/bin/pikvm-hub /usr/bin/pikvm-hub # `pct enter` and `pct exec` don't look in /usr/local/bin
 
 	# A self-signed certificate, like the PiKVMs have. Replace the two files to use your own.
 	install -d -m 0755 "$ETC"
@@ -104,7 +105,7 @@ case "${1:-install}" in
 	install) install_hub ;;
 	uninstall)
 		systemctl disable -q --now pikvm-hub 2>/dev/null || true
-		rm -rf "$LIB" "$UNIT" "$SITE" "$LINK" /usr/local/bin/pikvm-hub
+		rm -rf "$LIB" "$UNIT" "$SITE" "$LINK" /usr/local/bin/pikvm-hub /usr/bin/pikvm-hub
 		systemctl daemon-reload
 		systemctl reload-or-restart nginx 2>/dev/null || true
 		echo "Hub removed. Its login, machines and themes are still in $DATA, its certificate in $ETC."
