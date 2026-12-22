@@ -39,18 +39,34 @@ Then **Add machine**: the PiKVM's address, username and password, plus the curre
 
 ## Update
 
-In the container:
+In the Proxmox host's **Shell** (click the node, not the container), with your container's ID, such as 103:
 
 ```sh
-pikvm-hub update       # get the latest release and install it
-pikvm-hub version      # what's installed, and what's the latest
+pct exec <CTID> -- /usr/local/bin/pikvm-hub update
 ```
 
-Or from the Proxmox host, with your container's ID: `pct exec <CTID> -- /usr/local/bin/pikvm-hub update`
+Or from inside the container:
+
+```sh
+pct enter <CTID>                       # from the Proxmox host, no password needed
+/usr/local/bin/pikvm-hub update        # get the latest release and install it
+/usr/local/bin/pikvm-hub version       # what's installed, and what's the latest
+exit
+```
+
+**`pikvm-hub: command not found`?** `pct enter` doesn't look in `/usr/local/bin`. Use the full path as above, or run this once in the container to make plain `pikvm-hub` work:
+
+```sh
+ln -s /usr/local/bin/pikvm-hub /usr/bin/pikvm-hub
+```
+
+**The container's Console asks for a login?** That's Debian's own login, not the hub's, and no password is set for it. Use `pct enter <CTID>` instead.
 
 Updates keep the hub's login, the machines and the themes, and you stay signed in. If the container can't reach GitHub, download the package yourself and run `pikvm-hub update <file>`.
 
 ## Other commands
+
+In the container (if one isn't found, see [Update](#update)):
 
 ```sh
 pikvm-hub passwd         # change the hub's login (signs everyone out)
