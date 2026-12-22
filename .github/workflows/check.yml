@@ -23,7 +23,7 @@ jobs:
         run: |
           command -v nft >/dev/null || sudo apt-get install -y -qq nftables; sudo python3 tests/test_firewall.py
       - name: Scripts
-        run: shellcheck -S warning install.sh proxmox-lxc.sh
+        run: shellcheck -S warning install.sh proxmox-lxc.sh docker/entrypoint.sh
       - name: The built page is up to date
         run: |
           python3 build.py

@@ -86,6 +86,8 @@ firewall = _load("firewall", os.path.join(HERE, "firewall.py"))
 log = themes.log
 
 REPO = "https://github.com/kdw623/pikvm-console-hub"
+DOCKER = bool(os.environ.get("PIKVM_HUB_DOCKER"))  # Set in the Docker image
+DOCKER_UPDATE = "docker compose pull && docker compose up -d"
 COOKIE = "hub_token"
 DATA_DIR = "/var/lib/pikvm-hub"
 CONNECT_TIMEOUT = 4     # seconds to wait for a PiKVM
@@ -904,7 +906,7 @@ class Handler(themes.Handler):
             pass
         except Exception as ex:
             log(f"Unhandled error: {self.command} {self.path}: {ex!r}")
-            self._error(500, "Internal error in the hub. Check: journalctl -u pikvm-hub")
+            self._error(500, "Internal error in the hub. Check: " + ("docker compose logs" if DOCKER else "journalctl -u pikvm-hub"))
 
     def _hub(self, method, parts):
         units = self.server.units
@@ -1041,6 +1043,8 @@ def cmd_signins(args):
 
 
 def cmd_firewall(args):
+    if DOCKER:
+        sys.exit("The firewall isn't available in Docker. Limit the container from the Docker host instead.")
     args.user = "pikvm-hub"
     try:
         firewall.command(args, Files(args.data_dir).config()["units"], parse_url)
@@ -1069,6 +1073,8 @@ def _download(dest):
 
 
 def cmd_update(args):
+    if DOCKER:
+        sys.exit(f"In Docker, update from the folder with docker-compose.yml on the host: {DOCKER_UPDATE}")
     if os.geteuid() != 0:
         sys.exit("pikvm-hub: run this as root")
     with tempfile.TemporaryDirectory(prefix="pikvm-hub-") as tmp:
@@ -1102,10 +1108,12 @@ def cmd_version(_):
     elif latest == now:
         print(f"Latest:    {latest} (you're up to date)")
     else:
-        print(f"Latest:    {latest}   ->  run: pikvm-hub update")
+        print(f"Latest:    {latest}   ->  run: {DOCKER_UPDATE if DOCKER else 'pikvm-hub update'}")
 
 
 def cmd_uninstall(_):
+    if DOCKER:
+        sys.exit("In Docker, remove it from the folder with docker-compose.yml on the host: docker compose down")
     sys.exit(subprocess.run(["bash", os.path.join(HERE, "install.sh"), "uninstall"], check=False).returncode)
 
 

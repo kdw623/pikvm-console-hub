@@ -1,0 +1,19 @@
+# PiKVM Console Hub. See https://github.com/kdw623/pikvm-console-hub#install-with-docker
+services:
+  hub:
+    image: ghcr.io/kdw623/pikvm-console-hub:${HUB_TAG:-latest}
+    container_name: pikvm-hub
+    restart: unless-stopped
+    ports:
+      - "443:443"
+      - "80:80" # Only sends you on to https. If you change 443 to something like 8443:443, remove this line.
+    volumes:
+      - ./data:/var/lib/pikvm-hub # Login, machines, themes, macros and certificate. Holds your PiKVM passwords!
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    # Only what it needs to start: the hub itself runs without root
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options: {max-size: "5m", max-file: "2"}

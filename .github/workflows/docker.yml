@@ -1,0 +1,62 @@
+# Builds and tests the Docker image. Pushes to main publish it as :main (for testing), pushes to
+# stable as :latest and :<version>, for PCs (amd64) and Raspberry Pis (arm64).
+name: Docker
+
+on:
+  pull_request:
+  push:
+    branches: [main, stable]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+
+env:
+  IMAGE: ghcr.io/kdw623/pikvm-console-hub
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test
+        run: |
+          docker build -t hub-test .
+          sudo python3 tests/test_docker.py hub-test
+
+      - name: Tags
+        if: github.event_name == 'push'
+        id: tags
+        run: |
+          if [ "$GITHUB_REF_NAME" = stable ]; then
+            echo "tags=$IMAGE:latest,$IMAGE:$(head -n 1 VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          else
+            echo "tags=$IMAGE:main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-qemu-action@v3
+        if: github.event_name == 'push'
+      - uses: docker/setup-buildx-action@v3
+        if: github.event_name == 'push'
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@v6
+        if: github.event_name == 'push'
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/kdw623/pikvm-console-hub
+            org.opencontainers.image.description=All your PiKVMs behind one address and one login
+            org.opencontainers.image.licenses=GPL-3.0-only
