@@ -44,6 +44,14 @@ export function swatchOf(theme) {
 }
 
 
+/* How light a color is, 0 to 1, or 0 if it's missing. The canvas turns any color into #rrggbb. */
+function lightness(color) {
+	let ctx = document.createElement("canvas").getContext("2d");
+	ctx.fillStyle = color || "#000000";
+	let rgb = /^#(..)(..)(..)$/.exec(ctx.fillStyle);
+	return (rgb ? (0.2126 * parseInt(rgb[1], 16) + 0.7152 * parseInt(rgb[2], 16) + 0.0722 * parseInt(rgb[3], 16)) / 255 : 0);
+}
+
 export function themeCss(theme) {
 	let lines = [];
 	for (let name of TOKENS) {
@@ -51,6 +59,17 @@ export function themeCss(theme) {
 		if (typeof value === "string" && VALUE_RE.test(value.trim())) {
 			lines.push(`\t--${name}: ${value.trim()};`);
 		}
+	}
+	// The UI is dark by default. On a light theme its white logo and white hover text would disappear.
+	let colors = theme.colors || {};
+	if (lightness(colors["topbar"]) > 0.55) {
+		lines.push("\t--logo-filter: brightness(0);");
+	}
+	if (lightness(colors["bg"]) > 0.55) {
+		lines.push("\t--login-logo-filter: brightness(0);");
+	}
+	if (lightness(colors["panel"]) > 0.55) {
+		lines.push("\t--hover-fg: var(--text);");
 	}
 	return `html[data-custom-theme] {\n${lines.join("\n")}\n}\n`;
 }
@@ -195,6 +214,42 @@ export async function readThemeFile(file) {
 		throw new Error("That doesn't look like a theme: it needs a header comment with @name (get a template to see the format)");
 	}
 	return {body: text, contentType: (isJson ? "application/json" : "text/css")};
+}
+
+
+/* ---------- Community themes ------------------------------------------------
+ * The themes/ folder of this project's repo is the one place where they live. Every PiKVM and every
+ * hub lists them straight from there, so a theme that's added or updated in the repo shows up
+ * everywhere without a new release. The browser asks GitHub, only when someone opens a theme list;
+ * the PiKVM or hub never does. Picking one uploads it like any other theme, with the same checks. */
+export const COMMUNITY = "https://raw.githubusercontent.com/kdw623/pikvm-console-ui/main/themes/";
+const COMMUNITY_EVERY = 10 * 60 * 1000;
+let __community = null; // {time, themes}
+
+async function fromCommunity(path) {
+	let resp = await fetch(COMMUNITY + path, {cache: "no-cache", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10000)});
+	if (!resp.ok) {
+		throw new Error(`GitHub answered with error ${resp.status}`);
+	}
+	return resp;
+}
+
+/* Resolves with {colors: [...], layout: [...]}, each like the service's own lists but without a layout's CSS */
+export async function communityThemes() {
+	if (__community && Date.now() - __community.time < COMMUNITY_EVERY) {
+		return __community.themes;
+	}
+	let index = await (await fromCommunity("index.json")).json();
+	let clean = (list) => (Array.isArray(list) ? list : []).filter((t) => t && /^[a-z0-9-]{1,32}$/.test(t.id) && typeof t.name === "string").map((t) => ({
+		id: t.id, name: t.name, author: String(t.author || ""), version: String(t.version || ""), description: String(t.description || ""), base: t.base,
+		colors: Object.fromEntries(Object.entries(t.colors || {}).filter(([_, value]) => VALUE_RE.test(value))),
+	}));
+	__community = {time: Date.now(), themes: {colors: clean(index.colors), layout: clean(index.layouts)}};
+	return __community.themes;
+}
+
+export async function communityCss(kind, id) {
+	return await (await fromCommunity(`${kind === "colors" ? "colors" : "layouts"}/${id}.css`)).text();
 }
 
 

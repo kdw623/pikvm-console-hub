@@ -198,6 +198,7 @@ function applyHostOs(os, save) {
 const __themes = {
 	list: [], layouts: [], active: "blue", activeLayout: "standard",
 	service: false, writable: false, reason: "", openNew: false,
+	community: {colors: [], layout: []}, communityNote: "",
 };
 const STANDARD_LAYOUT = {id: "standard", name: "Standard", builtin: true};
 
@@ -316,6 +317,24 @@ function openThemeMenu(kind, focusActive) {
 	if (focusActive && active) {
 		active.querySelector(".tc-main").focus();
 	}
+	loadCommunityThemes(kind);
+}
+
+/* The themes in the project's repo that aren't here yet, and newer versions of the ones that are */
+async function loadCommunityThemes(kind) {
+	if (!__themes.service || !__themes.writable) {
+		return; // Nowhere to put them
+	}
+	try {
+		__themes.community = await uiTheme.communityThemes();
+		__themes.communityNote = "";
+	} catch {
+		__themes.communityNote = "Couldn't get the community themes from GitHub.";
+	}
+	renderThemes();
+	if (themeMenuOpen(kind)) {
+		$(MENUS[kind].list).scrollIntoView({block: "nearest", behavior: "smooth"}); // It just got longer
+	}
 }
 
 function closeThemeMenu(kind, focusButton) {
@@ -374,9 +393,25 @@ function renderThemeMenu(kind) {
 	let m = MENUS[kind];
 	let list = $(m.list);
 	let focusedId = (list.contains(document.activeElement) ? document.activeElement.closest(".theme-card").dataset.id : null);
+	let scrolled = list.scrollTop;
 	list.replaceChildren();
-	for (let theme of themeItems(kind)) {
-		let active = (theme.id === activeOf(kind));
+	let installed = themeItems(kind);
+	let community = (__themes.writable ? __themes.community[kind] : []);
+	let more = community.filter((theme) => !installed.some((t) => t.id === theme.id));
+	let addGroup = function(text) {
+		let group = document.createElement("div");
+		group.className = "theme-dd-group";
+		group.setAttribute("role", "presentation");
+		group.textContent = text;
+		list.append(group);
+	};
+	for (let theme of [...installed, ...more]) {
+		let here = !more.includes(theme);
+		let active = (here && theme.id === activeOf(kind));
+		let newer = (here && !theme.builtin && community.find((t) => t.id === theme.id && isNewer(t.version, theme.version || "0")));
+		if (theme === more[0]) {
+			addGroup("Community themes: pick one to add it");
+		}
 		let card = document.createElement("div");
 		card.className = "theme-card" + (active ? " active" : "");
 		card.dataset.id = theme.id;
@@ -396,13 +431,16 @@ function renderThemeMenu(kind) {
 		name.textContent = theme.name;
 		let meta = document.createElement("span");
 		meta.className = "tc-meta";
-		meta.textContent = themeMeta(theme);
+		meta.textContent = (newer ? `Version ${newer.version} is out` : themeMeta(theme));
 		text.append(name, meta);
-		main.append(swatch, text, themeIcon("check", "tc-check"));
-		main.addEventListener("click", () => selectTheme(kind, theme.id));
+		main.append(swatch, text, (here ? themeIcon("check", "tc-check") : themeIcon("download", "sm tc-get")));
+		main.addEventListener("click", () => (here ? selectTheme(kind, theme.id) : addCommunityTheme(kind, theme)));
 		card.append(main);
 
-		if (!theme.builtin) {
+		if (here && !theme.builtin) {
+			if (newer) {
+				card.append(themeButton("refresh", `Update ${theme.name} to v${newer.version}`, "tc-up", () => addCommunityTheme(kind, newer, true)));
+			}
 			card.append(themeButton("download", `Download ${theme.name}`, "tc-dl", () => downloadTheme(kind, theme)));
 			if (__themes.writable) {
 				card.append(themeButton("trash", `Delete ${theme.name}`, "tc-del", () => deleteTheme(kind, theme)));
@@ -410,6 +448,10 @@ function renderThemeMenu(kind) {
 		}
 		list.append(card);
 	}
+	if (__themes.communityNote) {
+		addGroup(__themes.communityNote);
+	}
+	list.scrollTop = scrolled;
 
 	let current = themeItems(kind).find((t) => t.id === activeOf(kind)) || themeItems(kind)[0];
 	if (m.swatch) {
@@ -436,7 +478,7 @@ function renderThemes() {
 	} else if (!__themes.writable) {
 		note = `Uploads are off: ${__themes.reason} Your pick is saved in this browser only.`;
 	} else {
-		note = "Your picks apply to every browser that opens this PiKVM. Upload a .css theme file, or get a template to start from.";
+		note = `Your picks apply to every browser that opens this ${hub.UNIT ? "hub, on all its machines" : "PiKVM"}. The lists also have the community themes from GitHub. To make your own, start from a template and upload it.`;
 	}
 	$("ui-theme-note").textContent = note;
 	renderOpenNew();
@@ -518,6 +560,26 @@ async function selectTheme(kind, id) {
 			showThemeError(`Couldn't switch the layout: ${ex.message}`);
 			refreshThemes();
 		}
+	}
+}
+
+/* Adds a theme from the project's repo and switches to it, or updates the copy that's here */
+async function addCommunityTheme(kind, theme, update=false) {
+	hideThemeError();
+	let card = $(MENUS[kind].list).querySelector(`.theme-card[data-id="${CSS.escape(theme.id)}"]`);
+	card.classList.add("busy");
+	try {
+		let css = await uiTheme.communityCss(kind, theme.id);
+		let result = await uiTheme.api("POST", "upload" + (update ? "?replace=1" : ""), css, "text/css");
+		setThemeState(result);
+		if (update) {
+			applyActiveThemes(result);
+		} else {
+			await selectTheme(kind, result.saved);
+		}
+	} catch (ex) {
+		card.classList.remove("busy");
+		showThemeError(`Couldn't ${update ? "update" : "add"} ${theme.name}: ${ex.message}`);
 	}
 }
 

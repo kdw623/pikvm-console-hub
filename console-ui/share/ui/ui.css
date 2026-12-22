@@ -74,7 +74,7 @@
 	--cs-control-default-fg: var(--text);
 	--cs-control-intensive-fg: var(--accent-text);
 	--cs-control-hovered-bg: var(--surface-3);
-	--cs-control-hovered-fg: #fff;
+	--cs-control-hovered-fg: var(--hover-fg, #fff); /* theme.js sets --hover-fg and the logo filters for light color themes */
 	--cs-control-pressed-bg: var(--surface);
 	--cs-control-pressed-fg: var(--text-dim);
 	--cs-control-disabled-fg: var(--text-faint);
@@ -82,14 +82,14 @@
 	--cs-window-default-fg: var(--text);
 	--cs-window-header-default-fg: var(--text-dim);
 	--cs-window-header-grabbed-bg: var(--accent-soft);
-	--cs-window-header-grabbed-fg: #fff;
+	--cs-window-header-grabbed-fg: var(--hover-fg, #fff);
 	--cs-window-closer-default-fg: var(--text-dim);
 	--cs-code-default-bg: #000;
 	--cs-code-default-fg: var(--text-dim);
 	--cs-key-default-bg: var(--surface-2);
 	--cs-key-default-fg: var(--text);
 	--cs-key-hovered-bg: var(--surface-3);
-	--cs-key-hovered-fg: #fff;
+	--cs-key-hovered-fg: var(--hover-fg, #fff);
 	--cs-key-pressed-bg: var(--surface);
 	--cs-key-pressed-fg: var(--text-dim);
 	--cs-key-holded-bg: var(--accent);
@@ -274,7 +274,7 @@ kbd {
 	position: relative;
 }
 .tb-logo { display: flex; align-items: center; padding-right: 10px; }
-.tb-logo img { height: 22px; filter: brightness(0) invert(0.9); }
+.tb-logo img { height: 22px; filter: var(--logo-filter, brightness(0) invert(0.9)); }
 .tb-sep { width: 1px; height: 24px; background: var(--border-strong); margin: 0 8px; flex: none; }
 .ui #topbar button { height: 38px; background: transparent; border-color: transparent; color: var(--text); padding: 0 10px; font-weight: 500; }
 .ui #topbar button:hover:not(:disabled) { background: var(--surface-2); }
@@ -480,6 +480,9 @@ html[data-host-os="linux"] .os-only:not(.os-linux) { display: none !important; }
 .tc-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-meta { color: var(--text-faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-check { margin-left: auto; flex: none; color: var(--accent-text); visibility: hidden; }
+.tc-get { margin-left: auto; flex: none; color: var(--text-dim); }
+.theme-dd-group { margin: 6px 8px 2px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: 12px; line-height: 1.4; }
+.ui .theme-card button.tc-up { color: var(--accent-text); }
 .theme-card.active .tc-check { visibility: visible; }
 .ui .theme-card button.icon { flex: none; width: 32px; height: 32px; color: var(--text-dim); background: none; border-color: transparent; }
 .ui .theme-card button.icon:hover:not(:disabled) { color: var(--text); background: var(--surface-3); }
@@ -524,7 +527,7 @@ html[data-host-os="linux"] .os-only:not(.os-linux) { display: none !important; }
 
 /* Shortcut rows */
 .ui button.sc { width: 100%; height: 48px; padding: 0; background: none; border: 0; border-radius: 8px; justify-content: space-between; color: var(--text); }
-.ui button.sc:hover:not(:disabled) { background: none; color: #fff; }
+.ui button.sc:hover:not(:disabled) { background: none; color: var(--hover-fg, #fff); }
 .ui button.sc:hover kbd { border-color: var(--accent-border); }
 .ui button.sc .keys { display: flex; gap: 6px; }
 .ui button.sc:active kbd { transform: translateY(1px); border-bottom-width: 1px; }
@@ -689,7 +692,7 @@ div.modal div.modal-window div.modal-buttons button:last-child { background: var
 #ui-backdrop { position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, 0.6); }
 #about { color: var(--text); }
 .ui hr { border: 0; border-top: 1px solid var(--border); margin: 8px 0; }
-.svg-gray { filter: brightness(0) invert(0.8); }
+.svg-gray { filter: var(--logo-filter, brightness(0) invert(0.8)); }
 #about-window { max-height: 86vh; overflow: auto; }
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; display: flex; gap: 12px; align-items: center; max-width: min(720px, 92vw);
 	padding: 12px 14px 12px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow); color: var(--text-dim); font-size: 13.5px; }

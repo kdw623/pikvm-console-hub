@@ -22,6 +22,7 @@ All your [PiKVMs](https://pikvm.org) behind one address and one login, in the sa
 - **Sign-in log:** the **Sign-ins** button shows who signed in and who tried, with a red dot when there's a new failed try. **Sign out everywhere** ends every session and cuts the consoles that are still open.
 - **Firewall (optional):** one command, and the hub can only reach your PiKVMs, not the rest of your network.
 - **Saved macros:** record once, play on any machine.
+- **Themes:** the same [community themes](https://github.com/kdw623/pikvm-console-ui/tree/main/themes) as the Console UI, listed straight from its repo. Open any machine, then Settings → Interface. Your pick applies to the whole hub: this page, the sign-in page and every machine.
 - **Everything goes through the hub:** video, keyboard and mouse, power, drive uploads, the terminal and the classic interface.
 
 ## Install on Proxmox
@@ -112,6 +113,7 @@ journalctl -u pikvm-hub  # the log
 - **PiKVMs with 2FA:** the hub can't make codes for them. A PiKVM forgets its sign-ins when it restarts, so the hub then asks you for a new code. The same happens when the container restarts, but not after a hub update. PiKVMs without 2FA are signed back in by themselves.
 - **While the machines page is open,** every PiKVM on it keeps its video running, because there's no preview otherwise. That stops when you leave the page or switch browser tabs.
 - **Wrong passwords:** after 8 in 5 minutes, that address has to wait. Through a Cloudflare tunnel this counts per visitor, so a stranger can't lock you out. The hub learns which address is your tunnel when you sign in through it.
+- **The list of community themes comes from GitHub** through your browser, when you open one of the theme lists. The hub itself doesn't connect to GitHub for it, so it works with the firewall on. Themes you've added are kept on the hub and don't need the internet.
 - **Themes and saved macros are shared** by all machines on the hub. Macros hold every key you pressed, readable for anyone who's signed in, so don't record passwords. The Windows, Mac or Linux choice is kept per machine. Other settings, such as the stream mode, are kept in the browser and shared by all machines.
 - **"Sign out" signs you out of the hub.** The PiKVMs stay signed in to the hub.
 - **WebRTC video** works at home. It goes straight from the PiKVM to your browser instead of through the hub, so away from home, use Direct H.264 or MJPEG.
