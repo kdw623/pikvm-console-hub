@@ -48,7 +48,8 @@ export function describe(unit, live) {
 	if (unit.problem === "password" || !unit.signed_in) {
 		return ["warn", "Password refused"];
 	}
-	if (live && live.power === false) {
+	// Without a wire to the power light, a PiKVM always reports "off". A live picture says otherwise.
+	if (live && live.power === false && !live.video) {
 		return ["", "Powered off"];
 	}
 	return ["ok", (live && live.power ? "Powered on" : "Online")];

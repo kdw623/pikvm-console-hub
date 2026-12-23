@@ -6,7 +6,7 @@ All your [PiKVMs](https://pikvm.org) behind one address and one login, in the sa
 
 > **Unofficial.** This is a community project by Kristopher Warnock. It's not made or supported by the PiKVM team, so please don't send them bug reports about it. Open an issue here instead.
 
-> **New.** It runs on a real Proxmox host with real PiKVMs (v3, kvmd 4.246), at home and through a Cloudflare tunnel. Nobody independent has checked its security yet, so don't put it on the open internet: keep it at home, or behind something with its own login, like Cloudflare Access.
+> **New.** It runs on a real Proxmox host with real PiKVMs (v3, kvmd 4.246), at home and through a Cloudflare tunnel, and in Docker with the same PiKVMs. Nobody independent has checked its security yet, so don't put it on the open internet: keep it at home, or behind something with its own login, like Cloudflare Access.
 
 ![All machines](docs/screenshots/machines.png)
 
@@ -43,12 +43,9 @@ Then **Add machine**: the PiKVM's address, username and password, plus the curre
 
 ## Install with Docker
 
-> **Testing.** The Docker version is new and passes its automatic tests, but it hasn't been used with real PiKVMs yet. Until it's in a release, use the test image: the `HUB_TAG=main` line below. If you try it, please open an issue and say how it went, good or bad.
-
 ```sh
 mkdir pikvm-hub && cd pikvm-hub
 curl -fsSLO https://raw.githubusercontent.com/kdw623/pikvm-console-hub/main/docker-compose.yml
-echo "HUB_TAG=main" > .env
 docker compose up -d
 docker compose exec hub pikvm-hub passwd     # choose the hub's login
 ```
@@ -181,6 +178,7 @@ sudo python3 tests/test_firewall.py                 # real connections in throwa
 - `main` is where work happens. When a version is ready, `stable` is moved up to it.
 - Every push to `stable` runs the tests and publishes a [release](https://github.com/kdw623/pikvm-console-hub/releases) named after `VERSION`, with `pikvm-console-hub.tar.gz` attached. The install command and `pikvm-hub update` download that file. Bump `VERSION` before pushing to `stable`; the release job refuses to reuse a version.
 - The Docker image is built and tested on every push: `main` becomes `ghcr.io/kdw623/pikvm-console-hub:main`, `stable` becomes `:latest` and `:<version>`.
+- To test `main` in Docker, put `HUB_TAG=main` in a file named `.env` next to `docker-compose.yml`.
 - `PIKVM_HUB_BRANCH=main pikvm-hub update` installs a branch instead of the release, for testing.
 
 ## License
