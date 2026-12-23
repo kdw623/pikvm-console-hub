@@ -45,7 +45,7 @@ Then **Add machine**: the PiKVM's address, username and password, plus the curre
 
 ```sh
 mkdir pikvm-hub && cd pikvm-hub
-curl -fsSLO https://raw.githubusercontent.com/kdw623/pikvm-console-hub/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/kdw623/pikvm-console-hub/stable/docker-compose.yml
 docker compose up -d
 docker compose exec hub pikvm-hub passwd     # choose the hub's login
 ```
