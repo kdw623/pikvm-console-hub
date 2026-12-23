@@ -7,6 +7,7 @@ const {ROOT, api, consoleUrl, describe} = await import(new URL("./hub.js" + V, i
 
 const $ = (id) => document.getElementById(id);
 const POLL = 5000;
+const STARTING = 8000; // How long a PiKVM may take to start its video before "No signal" is the truth
 
 let cards = new Map(); // id -> {unit, el, live, ws, ...}
 let editing = null;    // id of the machine in the open dialog, null = a new one
@@ -73,6 +74,7 @@ function show(units) {
 			disconnect(card);
 			card.el.remove();
 			cards.delete(id);
+			rememberLight(id, false);
 		}
 	}
 	units.forEach(function(unit, i) {
@@ -133,11 +135,35 @@ function paint(card) {
 	card.el.classList.toggle("off", unit.online === false);
 	if (!unit.online || !unit.signed_in) {
 		card.text.textContent = (unit.online && unit.problem === "code" ? "Enter a code to connect" : text);
+	} else if (!card.started) {
+		card.text.textContent = "Starting video";
 	} else if (live.video === false) {
 		card.text.textContent = "No signal";
 		card.img.removeAttribute("src");
 	} else {
 		card.text.textContent = "No preview";
+	}
+}
+
+/* A PiKVM without a wire to the computer's power light says "off" all the time. So "off" only counts
+ * for machines whose light this browser has seen on before. */
+const LIGHTS = "hub.lights";
+
+function lights() {
+	try {
+		let ids = JSON.parse(localStorage.getItem(LIGHTS));
+		return (Array.isArray(ids) ? ids : []);
+	} catch {
+		return []; // Private mode
+	}
+}
+
+function rememberLight(id, works) {
+	let ids = lights();
+	if (ids.includes(id) !== works) {
+		try {
+			localStorage.setItem(LIGHTS, JSON.stringify(works ? [...ids, id] : ids.filter((other) => other !== id)));
+		} catch { /* private mode */ }
 	}
 }
 
@@ -151,6 +177,11 @@ function connect(card) {
 	let ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${ROOT}u/${card.unit.id}/api/ws?stream=1`);
 	let ping = null;
 	card.ws = ws;
+	card.started = false;
+	let starting = setTimeout(function() {
+		card.started = true;
+		paint(card);
+	}, STARTING);
 	ws.onopen = function() {
 		ping = setInterval(() => ws.send(new Uint8Array([0])), 5000);
 		setTimeout(() => refreshShot(card), 1500); // The video needs a moment to start
@@ -167,16 +198,28 @@ function connect(card) {
 			if (event.leds) {
 				card.led = event.leds.power;
 			}
-			card.live.power = (card.atx ? card.led : undefined);
+			if (card.atx && card.led) {
+				rememberLight(card.unit.id, true);
+			}
+			card.live.power = (card.atx && (card.led || lights().includes(card.unit.id)) ? card.led : undefined);
 			paint(card);
 		} else if (type === "streamer" && event.streamer !== undefined) {
 			let source = event.streamer && event.streamer.source;
+			let before = card.live.video;
 			card.live.video = (source ? source.online : undefined);
+			if (card.live.video) {
+				card.started = true;
+				if (!before) { // The picture is there, no need to wait for the next poll
+					card.again = card.loading; // One that's still loading may be from before
+					refreshShot(card);
+				}
+			}
 			paint(card);
 		}
 	};
 	ws.onclose = function() {
 		clearInterval(ping);
+		clearTimeout(starting);
 		if (card.ws === ws) {
 			card.ws = null; // The next poll opens a new one if the machine is still there
 			card.live = {};
@@ -199,13 +242,20 @@ function refreshShot(card) {
 	}
 	card.loading = true;
 	let probe = new Image();
-	probe.onload = function() {
+	let done = function() {
 		card.loading = false;
+		if (card.again) {
+			card.again = false;
+			refreshShot(card);
+		}
+	};
+	probe.onload = function() {
 		if (card.ws && card.live.video !== false) {
 			card.img.src = probe.src;
 		}
+		done();
 	};
-	probe.onerror = () => { card.loading = false; };
+	probe.onerror = done;
 	probe.src = `${ROOT}u/${card.unit.id}/api/streamer/snapshot?allow_offline=1&preview=1&preview_max_width=640&preview_quality=75&_=${Date.now()}`;
 }
 
