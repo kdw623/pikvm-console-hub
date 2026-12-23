@@ -489,6 +489,8 @@ html[data-host-os="linux"] .os-only:not(.os-linux) { display: none !important; }
 .ui .theme-card button.tc-del:hover:not(:disabled) { color: var(--danger); }
 .theme-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .theme-actions button { flex: 1 1 0; }
+#ui-theme-surprise[aria-busy=true] .ic { animation: dice-roll .5s linear infinite; }
+@keyframes dice-roll { to { transform: rotate(360deg); } }
 .theme-note { margin-top: 8px; line-height: 1.45; }
 .theme-note code { font-family: inherit; color: var(--text-dim); white-space: nowrap; }
 .theme-error { margin-top: 8px; padding: 8px 10px; border-radius: 8px; line-height: 1.4; color: var(--danger); background: var(--danger-soft); }

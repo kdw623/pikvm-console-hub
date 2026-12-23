@@ -199,6 +199,7 @@ const __themes = {
 	list: [], layouts: [], active: "blue", activeLayout: "standard",
 	service: false, writable: false, reason: "", openNew: false,
 	community: {colors: [], layout: []}, communityNote: "",
+	surprised: new Set(), // The looks "Surprise me" already gave
 };
 const STANDARD_LAYOUT = {id: "standard", name: "Standard", builtin: true};
 
@@ -221,6 +222,7 @@ function initTheme() {
 	$("ui-open-new-switch").addEventListener("change", onOpenNewChange);
 	$("ui-theme-upload-button").addEventListener("click", () => $("ui-theme-upload").click());
 	$("ui-theme-upload").addEventListener("change", onThemeUpload);
+	$("ui-theme-surprise").addEventListener("click", surpriseTheme);
 	$("ui-theme-template").addEventListener("click", () => uiTheme.downloadText("my-colors.css", uiTheme.makeColorTemplate("My colors")));
 	$("ui-layout-template").addEventListener("click", () => uiTheme.downloadText("my-layout.css", uiTheme.makeLayoutTemplate()));
 	__themes.active = uiTheme.cachedId();
@@ -321,10 +323,7 @@ function openThemeMenu(kind, focusActive) {
 }
 
 /* The themes in the project's repo that aren't here yet, and newer versions of the ones that are */
-async function loadCommunityThemes(kind) {
-	if (!__themes.service || !__themes.writable) {
-		return; // Nowhere to put them
-	}
+async function fetchCommunityThemes() {
 	try {
 		__themes.community = await uiTheme.communityThemes();
 		__themes.communityNote = "";
@@ -332,6 +331,13 @@ async function loadCommunityThemes(kind) {
 		__themes.communityNote = "Couldn't get the community themes from GitHub.";
 	}
 	renderThemes();
+}
+
+async function loadCommunityThemes(kind) {
+	if (!__themes.service || !__themes.writable) {
+		return; // Nowhere to put them
+	}
+	await fetchCommunityThemes();
 	if (themeMenuOpen(kind)) {
 		$(MENUS[kind].list).scrollIntoView({block: "nearest", behavior: "smooth"}); // It just got longer
 	}
@@ -472,6 +478,7 @@ function renderThemes() {
 	renderThemeMenu("layout");
 	$("ui-layout-dd-btn").disabled = !__themes.service;
 	$("ui-theme-upload-button").disabled = !(__themes.service && __themes.writable);
+	$("ui-theme-surprise").disabled = !(__themes.service && __themes.writable);
 	let note;
 	if (!__themes.service) {
 		note = "The theme service isn't installed or isn't running, so only the built-in color themes are available and your pick is saved in this browser only.";
@@ -564,6 +571,61 @@ async function selectTheme(kind, id) {
 }
 
 /* Adds a theme from the project's repo and switches to it, or updates the copy that's here */
+/* Every look "Surprise me" can pick: [colors, layout], both from the lists in the menus.
+   Colors always come with the layout made for them. Colors without one get a layout that suits any colors. */
+function themeLooks() {
+	let all = function(kind) {
+		let mine = themeItems(kind);
+		return [...mine, ...__themes.community[kind].filter((theme) => !mine.some((t) => t.id === theme.id))];
+	};
+	let [colors, layouts] = [all("colors"), all("layout")];
+	let known = __themes.community.layout; // Empty if GitHub can't be reached. Then there's no telling which layouts suit any colors
+	let neutral = layouts.filter((layout) => layout.builtin || (known.length && !known.find((t) => t.id === layout.id)?.pair && !colors.some((t) => t.id === layout.id)));
+	return colors.flatMap(function(theme) {
+		let pair = (__themes.community.colors.find((t) => t.id === theme.id)?.pair || theme.id);
+		let layout = layouts.find((t) => t.id === pair);
+		return (layout ? [[theme, layout]] : neutral.map((other) => [theme, other]));
+	});
+}
+
+async function surpriseTheme() {
+	let button = $("ui-theme-surprise");
+	if (button.ariaBusy === "true") {
+		return;
+	}
+	button.ariaBusy = "true"; // Not disabled, that would take the keyboard's focus away
+	hideThemeError();
+	await fetchCommunityThemes(); // Without internet, it picks from the ones already here
+	let key = (look) => look.map((theme) => theme.id).join("/");
+	let current = `${__themes.active}/${__themes.activeLayout}`;
+	let looks = themeLooks().filter((look) => key(look) !== current);
+	__themes.surprised.add(current);
+	let fresh = looks.filter((look) => !__themes.surprised.has(key(look)));
+	if (!fresh.length) {
+		__themes.surprised = new Set([current]); // Seen them all, start over
+		fresh = looks;
+	}
+	// Each color theme has the same chance, however many layouts it can come with
+	let names = [...new Set(fresh.map(([colors]) => colors.id))];
+	let any = (list) => list[Math.floor(Math.random() * list.length)];
+	let name = any(names);
+	let look = any(fresh.filter(([colors]) => colors.id === name));
+	try {
+		let missing = look.filter((theme) => theme.file); // Only the ones from GitHub have a file
+		for (let css of await Promise.all(missing.map(uiTheme.communityCss))) {
+			setThemeState(await uiTheme.api("POST", "upload", css, "text/css"));
+		}
+		await uiTheme.api("POST", "select", {"id": look[0].id});
+		let state = await uiTheme.api("POST", "select-layout", {"id": look[1].id});
+		setThemeState(state);
+		applyActiveThemes(state); // Both at once, so the old layout never shows with the new colors
+	} catch (ex) {
+		showThemeError(`Couldn't switch to ${look[0].name}: ${ex.message}`);
+		await refreshThemes();
+	}
+	button.ariaBusy = "false";
+}
+
 async function addCommunityTheme(kind, theme, update=false) {
 	hideThemeError();
 	let card = $(MENUS[kind].list).querySelector(`.theme-card[data-id="${CSS.escape(theme.id)}"]`);
