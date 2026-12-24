@@ -19,11 +19,11 @@
     <link rel="stylesheet" href="../../share/css/kvm/keyboard.css">
     <link rel="stylesheet" href="../../share/css/tabs.css">
     <link rel="stylesheet" href="../../share/css/kvm/about.css">
-    <link rel="stylesheet" href="../../share/ui/ui.css?v=0.11.1-b2330b45">
+    <link rel="stylesheet" href="../../share/ui/ui.css?v=0.11.2-b2330b45">
     <script type="module">
       import {setRootPrefix} from "../../share/js/vars.js";
       setRootPrefix("../../");
-      import {main} from "../../share/ui/console.js?v=0.11.1-b2330b45";
+      import {main} from "../../share/ui/console.js?v=0.11.2-b2330b45";
       main();
     </script>
     <script>try { var l = JSON.parse(localStorage.getItem("ui.layoutCache") || "null"); if (l && l.css) { document.documentElement.dataset.layoutTheme = l.id; var t = document.createElement("style"); t.id = "ui-theme-layout"; t.textContent = l.css; document.head.appendChild(t); } } catch (e) {}</script>
@@ -224,6 +224,7 @@
               <button class="sc os-only os-win" data-keyboard-shortcut="ControlLeft KeyW" data-wm-menu-force-hide><span>Close tab</span><span class="keys"><kbd>Ctrl</kbd><kbd>W</kbd></span></button>
               <button class="sc os-only os-win" data-keyboard-shortcut="MetaLeft" data-wm-menu-force-hide><span>Start menu</span><span class="keys"><kbd>Win</kbd></span></button>
               <button class="sc os-only os-win" data-keyboard-shortcut="PrintScreen" data-wm-menu-force-hide><span>Print screen</span><span class="keys"><kbd>PrtSc</kbd></span></button>
+              <button class="sc os-only os-win" data-keyboard-shortcut="MetaLeft ShiftLeft KeyS" data-wm-menu-force-hide title="Pick an area, it goes to the clipboard"><span>Screenshot an area</span><span class="keys"><kbd>Win</kbd><kbd>Shift</kbd><kbd>S</kbd></span></button>
               <button class="sc os-only os-linux" data-keyboard-shortcut="MetaLeft KeyL" data-wm-menu-force-hide><span>Lock screen</span><span class="keys"><kbd>Super</kbd><kbd>L</kbd></span></button>
               <button class="sc os-only os-linux" data-keyboard-shortcut="ControlLeft AltLeft KeyT" data-wm-menu-force-hide><span>Open a terminal</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>T</kbd></span></button>
               <button class="sc os-only os-linux" data-keyboard-shortcut="MetaLeft" data-wm-menu-force-hide><span>Activities / app menu</span><span class="keys"><kbd>Super</kbd></span></button>
@@ -234,6 +235,7 @@
               <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft KeyW" data-wm-menu-force-hide><span>Close window</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>W</kbd></span></button>
               <button class="sc os-only os-mac" data-keyboard-shortcut="ControlLeft MetaLeft KeyQ" data-wm-menu-force-hide><span>Lock screen</span><span class="keys"><kbd title="Control">&#8963;</kbd><kbd title="Command">&#8984;</kbd><kbd>Q</kbd></span></button>
               <button class="sc os-only os-mac" data-keyboard-shortcut="MetaLeft Space" data-wm-menu-force-hide><span>Spotlight search</span><span class="keys"><kbd title="Command">&#8984;</kbd><kbd>Space</kbd></span></button>
+              <button class="sc os-only os-mac" data-keyboard-shortcut="ControlLeft ShiftLeft MetaLeft Digit4" data-wm-menu-force-hide title="Pick an area, it goes to the clipboard"><span>Screenshot an area</span><span class="keys"><kbd title="Control">&#8963;</kbd><kbd title="Shift">&#8679;</kbd><kbd title="Command">&#8984;</kbd><kbd>4</kbd></span></button>
               <button class="sc os-only os-mac" data-keyboard-shortcut="ShiftLeft MetaLeft Digit5" data-wm-menu-force-hide><span>Screenshot tools</span><span class="keys"><kbd title="Shift">&#8679;</kbd><kbd title="Command">&#8984;</kbd><kbd>5</kbd></span></button>
               <div class="divider"></div>
               <button class="li" data-goto="more"><span class="grow">More shortcuts</span><svg class="ic sm chev"><use href="#i-chev-right"/></svg></button>
@@ -614,7 +616,7 @@
             </div>
             <div class="divider"></div>
             <div class="section-label">This interface</div>
-            <div class="row"><div class="grow"><div class="t">PiKVM Console UI <span id="ui-version">0.11.1</span></div><div class="d" id="ui-update-status" role="status"></div></div><button id="ui-update-check">Check now</button></div>
+            <div class="row"><div class="grow"><div class="t">PiKVM Console UI <span id="ui-version">0.11.2</span></div><div class="d" id="ui-update-status" role="status"></div></div><button id="ui-update-check">Check now</button></div>
             <div class="hidden" id="ui-update-box">
               <div class="t">Version <span id="ui-update-latest"></span> is available</div>
               <div class="muted small">In the terminal, run <b>su -</b> first, then this command. Your themes and settings are kept. <a target="_blank" rel="noopener" href="https://github.com/kdw623/pikvm-console-ui/releases/latest">What's new</a></div>
