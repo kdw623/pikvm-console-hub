@@ -368,14 +368,15 @@ div.stream-box-mouse-waitrel { cursor: alias; }
 #stage #stream-window, #stage #webterm-window { resize: none !important; }
 /* Browser full screen: kvmd makes the whole page full screen and flags the stream window */
 #stage #stream-window.window-full-tab { position: fixed !important; z-index: 1000 !important; }
+#stage:has(> #stream-window.window-full-tab) { z-index: 1000; } /* On phones the stage is below the bars */
 .ui .fs-exit { display: none; }
 .ui #stream-window.window-full-tab .fs-exit {
 	display: inline-flex; position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 3;
 	height: 36px; padding: 0 16px; border-radius: 999px;
 	background: rgba(20, 23, 28, .82); border: 1px solid rgba(255,255,255,.14); color: #fff;
-	backdrop-filter: blur(8px); opacity: 0; transition: opacity 200ms ease;
+	backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 200ms ease;
 }
-.ui #stream-window.window-full-tab:hover .fs-exit, .ui #stream-window.window-full-tab .fs-exit.peek { opacity: 1; }
+.ui #stream-window.window-full-tab .fs-exit.peek { opacity: 1; pointer-events: auto; } /* Touch only, see console.js */
 body:has(#system-tool-webterm.feature-disabled) #ui-open-terminal { display: none; }
 
 /* OCR selection overlay (stock window) */

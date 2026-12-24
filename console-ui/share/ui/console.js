@@ -835,14 +835,26 @@ function initTopBar() {
 			document.exitFullscreen();
 		}
 	});
-	// Briefly show the exit pill whenever full screen starts
+	// The exit button is only for touch: with a mouse, the browser has its own at the top edge, and
+	// ours would cover the remote screen. It shows for a moment when full screen starts, and after
+	// a tap at the top edge.
+	let hide = null;
+	let peek = function() {
+		$("ui-fs-exit").classList.add("peek");
+		clearTimeout(hide);
+		hide = setTimeout(() => $("ui-fs-exit").classList.remove("peek"), 3000);
+	};
 	document.addEventListener("fullscreenchange", function() {
-		if (document.fullscreenElement) {
-			let pill = $("ui-fs-exit");
-			pill.classList.add("peek");
-			setTimeout(() => pill.classList.remove("peek"), 2500);
+		$("ui-fs-exit").classList.remove("peek");
+		if (document.fullscreenElement && window.matchMedia("(hover: none)").matches) {
+			peek();
 		}
 	});
+	document.addEventListener("pointerdown", function(ev) {
+		if (document.fullscreenElement && ev.pointerType === "touch" && ev.clientY < 60) {
+			peek();
+		}
+	}, true);
 
 	// Show/hide stream (hidden stream = no video bandwidth)
 	let sw = $("ui-show-stream-switch");
